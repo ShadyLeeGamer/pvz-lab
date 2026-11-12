@@ -63,6 +63,7 @@ Errors: `400 bad_view` for any other `view`; `503 not_ready` before the first ti
 | `dialogOpen` | boolean | A game dialog is open (options, game over, ...). Actions are refused while one is. |
 | `minimized` | boolean | Game time stands still while the window is minimized. |
 | `board` | object \| null | The level in progress; `null` outside a level. |
+| `seedChooser` | object | Only while a seed chooser is open: `{ picked, slots }`, the plants in its bank so far, in bank order (Crazy Dave's too), and how many slots the bank has. The board's `seedPackets` only get them once the chooser closes. |
 | `versus` | object | Only while a versus level is in play. See [`versus`](#versus). |
 | `versusPending` | `true` | Full view only: a versus start's level hasn't reached play yet (it may be waiting at its seed chooser). |
 
@@ -258,7 +259,8 @@ Controls game time and starts levels, as `{ "type": ..., ...fields }`.
 | `run` | `speed` (optional) | Runs game time continuously. |
 | `step` | `ticks` (1–360000), `speed` (optional) | Runs exactly `ticks` ticks, then freezes. Replies once they have run. |
 | `startLevel` | `level` (optional), `seeds` (optional), `then` (optional), `versus` (optional) | Starts an Adventure level from wherever the game is, skips the intro, and freezes at the first moment of play. |
-| `chooseSeeds` | `seeds`, `then` (optional) | Picks the seeds on the seed chooser that's open now, then freezes at the first moment of play. It never starts or restarts a level. |
+| `chooseSeeds` | `seeds`, `then` (optional), `start` (optional) | Picks the seeds on the seed chooser that's open now, then freezes at the first moment of play. It never starts or restarts a level. With `"start": false` it only picks, and the chooser stays open. |
+| `letsRock` | `then` (optional) | Starts play from the seed chooser that's open now, with the seeds picked there, as its Let's Rock button does, then freezes at the first moment of play. |
 
 **Speed** is how many ticks run per frame: `1` is normal speed and `50` is the most. It's a dial: it stays where it was last set, and `step` and `run` use it unless they set it themselves.
 
@@ -280,6 +282,9 @@ Controls game time and starts levels, as `{ "type": ..., ...fields }`.
 - Not supported yet: levels that start with Crazy Dave talking or the shovel tutorial (`409 needs_input`), and picking the Imitater.
 
 **`chooseSeeds`:** `seeds` as for `startLevel`. It only works while a seed chooser is open (`409 not_at_seed_chooser` otherwise), so a late or repeated pick can't restart a level. Wrong seeds get the same `bad_seeds` reply as `startLevel`, and its success reply is the same too.
+- `start`: `true` (default) starts play once the seeds are picked. `false` picks them as a player clicks them, into the bank on the chooser, which stays open with the game as it was; it replies at once, and `seedChooser` shows the picks. A later pick sends the earlier one back first, as a player can click packets back, so the seeds are always a full set; Crazy Dave's picks stay. `then` is for a pick that starts play, so it can't go with `"start": false`.
+
+**`letsRock`:** starts play from the seed chooser that's open now, with the seeds in its bank, as the chooser's Let's Rock button does, but without its warnings (such as no plant that makes sun, or no lily pad on a pool level). It only works while a seed chooser is open (`409 not_at_seed_chooser` otherwise), and with every slot picked (`409 bad_seeds` otherwise, with the choices, as for `chooseSeeds`). `then` and the reply are as for `chooseSeeds`.
 
 Every control command takes over the clock, so one still running (a step, a level start or a seed pick) is answered `409 interrupted`. Replies carry the clock afterwards. A level start also says which zombie types its intro showed on the street:
 

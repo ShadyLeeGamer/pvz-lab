@@ -213,14 +213,19 @@ describe("matches with scripted players (launch the game; need agent/.env)", () 
     const plants = await takeSeat("plants", "url-plants");
     const chosen = await plants.call("choose_seeds", { seeds: ["peashooter", "sunflower", "cherry_bomb", "wall_nut", "potato_mine", "snow_pea"] });
     expect(chosen.isError, chosen.text).toBe(false);
+    const seeds = "peashooter, sunflower, cherry_bomb, wall_nut, potato_mine, snow_pea";
     expect(chosen.text.split("\n")[0]).toBe(
-      "Chose peashooter, sunflower, cherry_bomb, wall_nut, potato_mine, snow_pea. Call ready once you're set: the match starts when every player is ready.",
+      `Chose ${seeds}. Call ready once you're set: the level starts when every player is ready, and until then you can pick again.`,
     );
 
-    // Play has begun, but the plants can't move, and game time stands still, until they're ready too.
+    // The level waits at its seed chooser with the plants' pick, for both to see (D63). The plants can't
+    // move, and game time stands still, until they're ready too.
     expect(await plants.call("place_plant", { plant: "sunflower", col: 0, row: 2 })).toEqual({ isError: true, text: NOT_READY });
     await sleep(1500);
-    expect((await plants.call("get_state")).text).toContain("Game time 0.0 s.");
+    const plantsLook = (await plants.call("get_state")).text;
+    expect(plantsLook).toContain(`The level hasn't started yet: your seed packets are picked (${seeds}), and it starts once every player is ready.`);
+    expect(plantsLook).toContain("Game time 0.0 s.");
+    expect((await zombies.call("get_state")).text).toContain(`The level hasn't started yet: the plants have picked their seed packets (${seeds}).`);
     expect(printed).not.toContain("Game time is running at 50x.");
     const readyAt = Date.now();
     expect((await plants.call("ready")).text.split("\n")[0]).toBe("Everyone's ready: the match has started.");

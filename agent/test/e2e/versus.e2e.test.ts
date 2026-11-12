@@ -151,4 +151,46 @@ describe("versus levels (launches the game; needs agent/.env)", () => {
     expect(state.versusPending).toBeUndefined();
     expect(state.board.progress.upcomingWaves[0].length).toBeGreaterThan(0);
   }, 150_000);
+
+  let picked: string[] = [];
+
+  it("picks seeds without starting play: the chooser stays open and frozen, both seats see the pick, and a later pick swaps it (D63)", async () => {
+    const started = await api.control({ type: "startLevel", level: "1-9", versus: true });
+    expect(started.body.error.code).toBe("bad_seeds");
+    const { choices, pick } = started.body.error;
+    const early = await api.control({ type: "letsRock" });
+    expect(early.status).toBe(409);
+    expect(early.body.error).toMatchObject({ code: "bad_seeds", message: `pick ${pick} more seeds first`, choices, pick });
+
+    const first = choices.slice(0, pick);
+    const chosen = await api.control({ type: "chooseSeeds", seeds: first, start: false });
+    expect(chosen.status, JSON.stringify(chosen.body)).toBe(200);
+    for (const view of ["plants", "zombies", "full"] as const) {
+      const state = await api.state(view);
+      expect(state.scene, view).toBe("level_intro");
+      expect(state.clock.state, view).toBe("frozen");
+      expect(state.seedChooser, view).toEqual({ picked: first, slots: pick });
+    }
+    expect((await api.state("full")).versusPending).toBe(true);
+
+    // A later pick sends the earlier one back first, as a player clicks packets back: two of these were in it.
+    picked = choices.slice(choices.length - pick);
+    expect((await api.control({ type: "chooseSeeds", seeds: picked, start: false })).status).toBe(200);
+    expect((await api.state()).seedChooser).toEqual({ picked, slots: pick });
+    expect((await api.control({ type: "chooseSeeds", seeds: picked, start: false, then: "run" })).status).toBe(400);
+  }, 150_000);
+
+  it("letsRock starts play with the seeds picked, as a versus level, and only from an open seed chooser (D63)", async () => {
+    const { status, body } = await api.control({ type: "letsRock" });
+    expect(status, JSON.stringify(body)).toBe(200);
+    expect(body).toMatchObject({ ok: true, levelName: "1-9", clock: { state: "frozen" } });
+    const state = await api.state("full");
+    expect(state.scene).toBe("playing");
+    expect(state.seedChooser).toBeUndefined();
+    expect(state.board.seedPackets.map((packet: Json) => packet.plant)).toEqual(picked);
+    expect(state.versus).toMatchObject({ points: 0, wave: 0 });
+    const again = await api.control({ type: "letsRock" });
+    expect(again.status).toBe(409);
+    expect(again.body.error.code).toBe("not_at_seed_chooser");
+  });
 });

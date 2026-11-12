@@ -62,7 +62,7 @@ Play the level to the end on your own. When a tool says the level is over, stop.
     );
     const plantBrief = writeBrief(versus, session({ level: "1-9", clock: "realtime", tools: ["choose_seeds", "ready", "get_state", "place_plant", "wait"] }));
     expect(plantBrief).toContain(
-      "then picks them.\n" +
+      "then picks them. You can pick again until you call ready.\n" +
         "- The match starts once every player is ready: look at the game, choose your seed packets, then call ready, which waits up to 30 s for the start. " +
         "If it hasn't started by then, wait waits on. Your moves are refused until it starts.\n",
     );

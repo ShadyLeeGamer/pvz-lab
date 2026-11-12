@@ -265,6 +265,8 @@ namespace PvzLab
 		aJson["dialogOpen"] = theSnapshot.mDialogOpen;
 		aJson["minimized"] = theSnapshot.mMinimized;
 		aJson["board"] = theSnapshot.mBoard ? BoardJson(*theSnapshot.mBoard) : Json(nullptr);
+		if (theSnapshot.mSeedChooser)
+			aJson["seedChooser"] = Json{ { "picked", theSnapshot.mSeedChooser->mPicked }, { "slots", theSnapshot.mSeedChooser->mSlots } };
 		if (theSnapshot.mVersus)
 			aJson["versus"] = VersusJson(*theSnapshot.mVersus);
 		if (theSnapshot.mVersusPending)

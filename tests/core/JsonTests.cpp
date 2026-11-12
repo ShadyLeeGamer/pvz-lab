@@ -131,6 +131,16 @@ TEST_CASE("without versus, the JSON has no versus field")
 	CHECK_FALSE(json::parse(SnapshotToJson(MakeLevelSnapshot())).contains("versusPending"));
 }
 
+TEST_CASE("every view shows an open seed chooser's picks and slots, and none has one once it closes (D63)")
+{
+	Snapshot aChoosing = MakeLevelSnapshot();
+	aChoosing.mScene = "level_intro";
+	aChoosing.mSeedChooser = SeedChooserInfo{ { "sunflower", "peashooter" }, 6 };
+	for (const Snapshot& aView : { aChoosing, ScreenView(aChoosing), ZombiesView(aChoosing) })
+		CHECK(json::parse(SnapshotToJson(aView)).at("seedChooser") == json{ { "picked", { "sunflower", "peashooter" } }, { "slots", 6 } });
+	CHECK_FALSE(json::parse(SnapshotToJson(MakeLevelSnapshot())).contains("seedChooser"));
+}
+
 TEST_CASE("only the full view says a versus start is waiting for play to begin")
 {
 	Snapshot aWaiting = MakeLevelSnapshot();

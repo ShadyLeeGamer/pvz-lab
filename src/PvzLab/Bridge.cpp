@@ -470,6 +470,27 @@ namespace PvzLab
 		return Lowercase(GetPlantDefinition(static_cast<SeedType>(theSeedType)).mPlantName);
 	}
 
+	namespace
+	{
+		// While a seed chooser is open: what's in its bank so far, in bank order.
+		std::optional<SeedChooserInfo> CaptureSeedChooser(LawnApp* theApp)
+		{
+			Board* aBoard = theApp->mBoard;
+			SeedChooserScreen* aChooser = theApp->mSeedChooserScreen.get();
+			if (aBoard == nullptr || aChooser == nullptr || theApp->mGameScene != GameScenes::SCENE_LEVEL_INTRO || !aBoard->mCutScene->mSeedChoosing)
+				return std::nullopt;
+
+			SeedChooserInfo aInfo;
+			aInfo.mSlots = aBoard->mSeedBank->mNumPackets;
+			for (int i = 0; i < aInfo.mSlots; i++)
+			{
+				if (SeedType aSeed = aChooser->FindSeedInBank(i); aSeed != SeedType::SEED_NONE)
+					aInfo.mPicked.push_back(PlantName(aSeed));
+			}
+			return aInfo;
+		}
+	}
+
 	Snapshot CaptureSnapshot()
 	{
 		Snapshot aSnapshot;
@@ -484,6 +505,7 @@ namespace PvzLab
 		// Re-read every tick: the board is null in menus and can be replaced between ticks.
 		if (anApp->mBoard != nullptr)
 			aSnapshot.mBoard = CaptureBoard(anApp, anApp->mBoard);
+		aSnapshot.mSeedChooser = CaptureSeedChooser(anApp);
 		return aSnapshot;
 	}
 
@@ -1086,7 +1108,65 @@ namespace PvzLab
 		return aTypes;
 	}
 
-	std::optional<Problem> PickSeeds(const std::vector<std::string>& theSeeds)
+	namespace
+	{
+		// A seed the player picked into the bank, which they can click to send back; Crazy Dave's picks stay.
+		bool PickedByPlayer(const ChosenSeed& theSeed)
+		{
+			return theSeed.mSeedState == ChosenSeedState::SEED_IN_BANK && !theSeed.mCrazyDavePicked;
+		}
+
+		void LandFlyingSeeds(SeedChooserScreen* theChooser)
+		{
+			for (int aType = 0; aType < SeedType::NUM_SEEDS_IN_CHOOSER; aType++)
+				theChooser->LandFlyingSeed(theChooser->mChosenSeeds[aType]);
+		}
+
+		// What a player can pick on the chooser: seeds the profile has, still in the chooser or picked by the player
+		// (a pick can be swapped until play starts), and how many slots are theirs to fill. On replays Crazy Dave
+		// has already filled some.
+		struct SeedChoices
+		{
+			std::vector<std::string>	mNames;
+			std::vector<int>			mCosts;
+			std::vector<SeedType>		mTypes;
+			int							mPick = 0;
+		};
+
+		SeedChoices ChoicesOn(LawnApp* theApp, SeedChooserScreen* theChooser)
+		{
+			SeedChoices aChoices;
+			int aDavePicks = 0;
+			for (int aType = 0; aType < SeedType::NUM_SEEDS_IN_CHOOSER; aType++)
+			{
+				SeedType aSeed = static_cast<SeedType>(aType);
+				const ChosenSeed& aChosen = theChooser->mChosenSeeds[aSeed];
+				if (aChosen.mSeedState == ChosenSeedState::SEED_IN_BANK && aChosen.mCrazyDavePicked)
+					aDavePicks++;
+				if (aSeed == SeedType::SEED_IMITATER || !theApp->HasSeedType(aSeed) ||
+					theChooser->SeedNotAllowedToPick(aSeed) || theChooser->SeedNotAllowedDuringTrial(aSeed) ||
+					(aChosen.mSeedState != ChosenSeedState::SEED_IN_CHOOSER && !PickedByPlayer(aChosen)))
+					continue;
+				aChoices.mNames.push_back(PlantName(aSeed));
+				aChoices.mCosts.push_back(Plant::GetCost(aSeed));
+				aChoices.mTypes.push_back(aSeed);
+			}
+			aChoices.mPick = theApp->mBoard->mSeedBank->mNumPackets - aDavePicks;
+			return aChoices;
+		}
+
+		Problem SeedsProblem(const SeedChoices& theChoices, const std::string& theReason)
+		{
+			Problem aProblem = MakeProblem(ProblemCode::BadSeeds, theReason);
+			aProblem.mChoices = theChoices.mNames;
+			aProblem.mChoiceCosts = theChoices.mCosts;
+			aProblem.mPick = theChoices.mPick;
+			aProblem.mZombies = StreetZombies();	// on screen next to the seed chooser
+			return aProblem;
+		}
+	}
+
+	std::optional<Problem> PickSeeds(const std::vector<std::string>& theSeeds, bool theStart)
 	{
 		LawnApp* anApp = gLawnApp;
 		Board* aBoard = anApp->mBoard;
@@ -1094,53 +1174,47 @@ namespace PvzLab
 		if (aBoard == nullptr || aChooser == nullptr)
 			return MakeProblem(ProblemCode::Internal, "the seed chooser isn't open");
 
-		// What a player could click: seeds the profile has that are still in the chooser.
-		std::vector<std::string> aChoices;
-		std::vector<int> aCosts;
-		std::vector<SeedType> aChoiceTypes;
-		for (int aType = 0; aType < SeedType::NUM_SEEDS_IN_CHOOSER; aType++)
-		{
-			SeedType aSeed = static_cast<SeedType>(aType);
-			if (aSeed == SeedType::SEED_IMITATER || !anApp->HasSeedType(aSeed) ||
-				aChooser->SeedNotAllowedToPick(aSeed) || aChooser->SeedNotAllowedDuringTrial(aSeed) ||
-				aChooser->mChosenSeeds[aSeed].mSeedState != ChosenSeedState::SEED_IN_CHOOSER)
-				continue;
-			aChoices.push_back(PlantName(aSeed));
-			aCosts.push_back(Plant::GetCost(aSeed));
-			aChoiceTypes.push_back(aSeed);
-		}
-		// On replays Crazy Dave has already filled some slots.
-		int aPick = aBoard->mSeedBank->mNumPackets - aChooser->mSeedsInBank;
-
-		std::string aMismatch;
+		SeedChoices aChoices = ChoicesOn(anApp, aChooser);
 		std::vector<SeedType> aPicked;
 		for (const std::string& aName : theSeeds)
 		{
-			auto anIt = std::ranges::find(aChoices, aName);
-			if (anIt == aChoices.end())
-			{
-				aMismatch = std::format("\"{}\" isn't one of the seeds this level lets you pick", aName);
-				break;
-			}
-			aPicked.push_back(aChoiceTypes[anIt - aChoices.begin()]);
+			auto anIt = std::ranges::find(aChoices.mNames, aName);
+			if (anIt == aChoices.mNames.end())
+				return SeedsProblem(aChoices, std::format("\"{}\" isn't one of the seeds this level lets you pick", aName));
+			aPicked.push_back(aChoices.mTypes[anIt - aChoices.mNames.begin()]);
 		}
-		if (aMismatch.empty() && static_cast<int>(aPicked.size()) != aPick)
-			aMismatch = std::format("this level makes you choose {} seeds; \"seeds\" has {}", aPick, theSeeds.size());
-		if (!aMismatch.empty())
-		{
-			Problem aProblem = MakeProblem(ProblemCode::BadSeeds, aMismatch);
-			aProblem.mChoices = aChoices;
-			aProblem.mChoiceCosts = aCosts;
-			aProblem.mPick = aPick;
-			aProblem.mZombies = StreetZombies();	// on screen next to the seed chooser
-			return aProblem;
-		}
+		if (static_cast<int>(aPicked.size()) != aChoices.mPick)
+			return SeedsProblem(aChoices, std::format("this level makes you choose {} seeds; \"seeds\" has {}", aChoices.mPick, theSeeds.size()));
 
-		// The chooser's own steps, as its "(Debug Play)" button runs them: pick, land, close.
+		// The chooser's own steps, as a player clicks: any earlier picks go back (the last first, so none has to
+		// move along), then these are picked, and they land in the bank. Closing it, as its "(Debug Play)" button
+		// does, starts play.
+		for (int anIndex = aBoard->mSeedBank->mNumPackets - 1; anIndex >= 0; anIndex--)
+		{
+			SeedType aSeed = aChooser->FindSeedInBank(anIndex);
+			if (aSeed != SeedType::SEED_NONE && PickedByPlayer(aChooser->mChosenSeeds[aSeed]))
+				aChooser->ClickedSeedInBank(aChooser->mChosenSeeds[aSeed]);
+		}
+		LandFlyingSeeds(aChooser);
 		for (SeedType aSeed : aPicked)
 			aChooser->ClickedSeedInChooser(aChooser->mChosenSeeds[aSeed]);
-		for (int aType = 0; aType < SeedType::NUM_SEEDS_IN_CHOOSER; aType++)
-			aChooser->LandFlyingSeed(aChooser->mChosenSeeds[aType]);
+		LandFlyingSeeds(aChooser);
+		if (theStart)
+			aChooser->CloseSeedChooser();
+		return std::nullopt;
+	}
+
+	std::optional<Problem> StartFromSeedChooser()
+	{
+		LawnApp* anApp = gLawnApp;
+		Board* aBoard = anApp->mBoard;
+		SeedChooserScreen* aChooser = anApp->mSeedChooserScreen.get();
+		if (aBoard == nullptr || aChooser == nullptr)
+			return MakeProblem(ProblemCode::Internal, "the seed chooser isn't open");
+
+		LandFlyingSeeds(aChooser);
+		if (int aLeft = aBoard->mSeedBank->mNumPackets - aChooser->mSeedsInBank; aLeft > 0)
+			return SeedsProblem(ChoicesOn(anApp, aChooser), std::format("pick {} more seed{} first", aLeft, aLeft == 1 ? "" : "s"));
 		aChooser->CloseSeedChooser();
 		return std::nullopt;
 	}

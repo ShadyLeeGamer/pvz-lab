@@ -4,7 +4,7 @@
 // Run with `pnpm fixtures:capture` (needs agent/.env, like the end-to-end tests). With --replies-only it
 // refreshes replies.json and leaves the saved states, and the tests written against them, alone. Naming
 // parts captures only those, e.g. `pnpm fixtures:capture versus`: the parts are "classic", "versus",
-// "match" and "zombies-at-chooser".
+// "match", "zombies-at-chooser" and "picks".
 import { readFile, writeFile } from "node:fs/promises";
 import { launchGame, readGameConfig } from "../../src/game-process.ts";
 
@@ -224,11 +224,28 @@ async function zombiesAtChooser(): Promise<void> {
   keep("send-at-seed-chooser", early);
 }
 
+// A match whose plants pick without starting play (D63): the plants' view of the seed chooser before the
+// pick, both seats' views with the pick in its bank, and the game's answers to letsRock before and after it.
+async function picks(): Promise<void> {
+  const started = await send("/control", { type: "startLevel", level: "1-9", versus: true });
+  if (started.status !== 409) throw new Error(`expected 1-9 to wait at its seed chooser, got ${started.status} ${JSON.stringify(started.body)}`);
+  await save("1-9-versus-chooser-unpicked", await state());
+  const unpicked = await send("/control", { type: "letsRock" });
+  if (unpicked.status !== 409) throw new Error(`expected letsRock before a pick to be refused, got ${unpicked.status} ${JSON.stringify(unpicked.body)}`);
+  keep("lets-rock-unpicked", unpicked);
+  const { choices, pick } = unpicked.body.error;
+  keep("seeds-picked", await post("/control", { type: "chooseSeeds", seeds: choices.slice(0, pick), start: false }));
+  await save("1-9-versus-chooser-picked", await state());
+  await save("1-9-versus-zombies-chooser-picked", await zombiesView());
+  keep("lets-rock", await post("/control", { type: "letsRock" }));
+}
+
 try {
   if (wanted("classic")) await classic();
   if (wanted("versus")) await versus();
   if (wanted("match")) await match();
   if (wanted("zombies-at-chooser")) await zombiesAtChooser();
+  if (wanted("picks")) await picks();
   await save("replies", replies);
 } finally {
   await game.stop();

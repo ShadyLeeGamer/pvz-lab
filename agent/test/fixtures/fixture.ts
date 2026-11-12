@@ -20,11 +20,19 @@ export type FixtureName =
   // once the first wave has paid.
   | "1-9-versus-chooser"
   | "1-9-versus-plants-start"
-  | "1-9-versus-plants";
+  | "1-9-versus-plants"
+  // A match's seed chooser, where the plants pick without starting play (D63): the plants' view before
+  // the pick, and both seats' views with it in the bank.
+  | "1-9-versus-chooser-unpicked"
+  | "1-9-versus-chooser-picked"
+  | "1-9-versus-zombies-chooser-picked";
 export type ReplyName =
   | "seeds-asked-at-chooser"
   | "seeds-refused-at-chooser"
   | "seeds-chosen"
+  | "seeds-picked"
+  | "lets-rock-unpicked"
+  | "lets-rock"
   | "not-at-seed-chooser"
   | "zombie-sent"
   | "zombie-held"

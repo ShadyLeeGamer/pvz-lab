@@ -308,5 +308,71 @@
         "message": "this level isn't being played in versus"
       }
     }
+  },
+  "lets-rock-unpicked": {
+    "status": 409,
+    "body": {
+      "error": {
+        "code": "bad_seeds",
+        "message": "pick 6 more seeds first",
+        "choices": [
+          "peashooter",
+          "sunflower",
+          "cherry_bomb",
+          "wall_nut",
+          "potato_mine",
+          "snow_pea",
+          "chomper",
+          "repeater"
+        ],
+        "costs": [
+          100,
+          50,
+          150,
+          50,
+          25,
+          175,
+          150,
+          200
+        ],
+        "pick": 6,
+        "zombies": [
+          "zombie",
+          "conehead_zombie",
+          "pole_vaulting_zombie",
+          "buckethead_zombie"
+        ]
+      }
+    }
+  },
+  "seeds-picked": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "appTicks": 730,
+      "clock": {
+        "state": "frozen",
+        "speed": 1
+      }
+    }
+  },
+  "lets-rock": {
+    "status": 200,
+    "body": {
+      "ok": true,
+      "appTicks": 1142,
+      "level": 9,
+      "levelName": "1-9",
+      "zombies": [
+        "zombie",
+        "conehead_zombie",
+        "pole_vaulting_zombie",
+        "buckethead_zombie"
+      ],
+      "clock": {
+        "state": "frozen",
+        "speed": 1
+      }
+    }
   }
 }

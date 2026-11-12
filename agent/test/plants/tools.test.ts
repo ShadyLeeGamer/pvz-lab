@@ -309,19 +309,35 @@ describe("before a match with a player on each side starts (D62)", () => {
     expect(text).toContain("Seed packets:");
   });
 
-  it("lets the plants choose their seeds, then says to call ready", async () => {
-    const game = new StandInGame(fixture("1-9-versus-plants"));
-    game.controlReplies.chooseSeeds = reply("seeds-chosen");
+  it("lets the plants pick their seeds on the chooser, which stays open, then says to call ready (D63)", async () => {
+    const game = new StandInGame(fixture("1-9-versus-chooser-picked"));
+    game.controlReplies.chooseSeeds = reply("seeds-picked");
     const { text, isError } = await call(await connect(game, MATCH_TOOLS, { clock: "realtime", lobby: zombiesReady() }), "choose_seeds", { seeds: SEEDS });
     expect(isError).toBe(false);
-    expect(text.split("\n")[0]).toBe(`Chose ${SEEDS.join(", ")}. Call ready once you're set: the match starts when every player is ready.`);
+    expect(game.controls).toEqual([{ type: "chooseSeeds", seeds: SEEDS, start: false }]);
+    expect(text.split("\n")[0]).toBe(`Chose ${SEEDS.join(", ")}. Call ready once you're set: the level starts when every player is ready, and until then you can pick again.`);
+    expect(text).toContain(`The level hasn't started yet: your seed packets are picked (${SEEDS.join(", ")}), and it starts once every player is ready.`);
   });
 
-  it("ready waits for the seed packets to be chosen first", async () => {
+  it("once the plants have said they're ready, their pick is final (D63)", async () => {
     const lobby = zombiesReady();
-    const { text, isError } = await call(await connect(new StandInGame(fixture("1-9-versus-chooser")), MATCH_TOOLS, { clock: "realtime", lobby }), "ready");
+    lobby.markReady("plants");
+    const game = new StandInGame(fixture("1-9-versus-chooser-picked"));
+    expect(await call(await connect(game, MATCH_TOOLS, { clock: "realtime", lobby }), "choose_seeds", { seeds: SEEDS })).toEqual({
+      isError: true,
+      text: "You've said you're ready, so your seed packets are final.",
+    });
+    expect(game.controls).toEqual([]);
+  });
+
+  it("ready waits for the seed packets to be picked, and takes a full pick on the chooser (D63)", async () => {
+    const lobby = zombiesReady();
+    const { text, isError } = await call(await connect(new StandInGame(fixture("1-9-versus-chooser-unpicked")), MATCH_TOOLS, { clock: "realtime", lobby }), "ready");
     expect({ text, isError }).toEqual({ isError: true, text: "Choose your seed packets with choose_seeds first: the level is waiting for them." });
     expect(lobby.isReady("plants")).toBe(false);
+    const client = await connect(new StandInGame(fixture("1-9-versus-chooser-picked")), MATCH_TOOLS, { clock: "realtime", lobby });
+    const [picked] = await Promise.all([call(client, "ready"), startOnReady(lobby)]);
+    expect(picked.text.split("\n\n")[0]).toBe("Everyone's ready: the match has started.");
   });
 
   it("ready says the plants are ready, waits for the match to start, then shows the game, and moves go through", async () => {

@@ -56,7 +56,11 @@ namespace PvzLab
 	// The zombie types a level's intro shows waiting on the street, which is how a player sees what's coming
 	// (CutScene::PlaceStreetZombies). Empty outside the intro.
 	std::vector<std::string> StreetZombies();
-	std::optional<Problem> PickSeeds(const std::vector<std::string>& theSeeds);
+	// Picks seeds on the open seed chooser, in place of any the player picked before, then closes it to start
+	// play, unless theStart is false.
+	std::optional<Problem> PickSeeds(const std::vector<std::string>& theSeeds, bool theStart);
+	// Closes the open seed chooser to start play, as its Let's Rock button does, once every slot is picked.
+	std::optional<Problem> StartFromSeedChooser();
 	bool PlayStarted();						// the level's first tick of play has run
 	int CurrentLevel();						// the level being played; 0 outside Adventure
 

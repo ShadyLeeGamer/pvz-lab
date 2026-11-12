@@ -185,6 +185,23 @@ TEST_CASE("chooseSeeds takes the seeds and what to do once play starts, and noth
 	CHECK(ParseBadControl(R"({"type":"chooseSeeds","seeds":["chomper"],"level":9})").mMessage == "unknown field \"level\"");
 }
 
+TEST_CASE("chooseSeeds with start false only picks, and letsRock starts play from the chooser (D63)")
+{
+	CHECK(std::get<ChooseSeeds>(ParseGoodControl(R"({"type":"chooseSeeds","seeds":["peashooter"]})")).mStart);
+	CHECK_FALSE(std::get<ChooseSeeds>(ParseGoodControl(R"({"type":"chooseSeeds","seeds":["peashooter"],"start":false})")).mStart);
+	CHECK(ParseBadControl(R"({"type":"chooseSeeds","seeds":["peashooter"],"start":"no"})").mMessage == "\"start\" must be true or false");
+	CHECK(ParseBadControl(R"({"type":"chooseSeeds","seeds":["peashooter"],"start":false,"then":"run"})").mMessage ==
+		"\"then\" is for a pick that starts play; with \"start\": false, letsRock starts it");
+
+	Control aControl = ParseGoodControl(R"({"type":"letsRock","then":"run"})");
+	REQUIRE(std::holds_alternative<LetsRock>(aControl));
+	CHECK(std::get<LetsRock>(aControl).mThenRun);
+	CHECK_FALSE(std::get<LetsRock>(ParseGoodControl(R"({"type":"letsRock"})")).mThenRun);
+	CHECK(ParseBadControl(R"({"type":"letsRock","seeds":["peashooter"]})").mMessage == "unknown field \"seeds\"");
+	CHECK(ParseBadControl(R"({"type":"letsRock","then":"pause"})").mMessage == "\"then\" must be \"freeze\" or \"run\"");
+	CHECK(ParseBadControl(R"({"type":"rock"})").mMessage == "unknown control \"rock\"; expected freeze, run, step, startLevel, chooseSeeds or letsRock");
+}
+
 TEST_CASE("sendZombie names a zombie and a row; only a bungee names the column it drops onto")
 {
 	Action anAction = ParseGoodAction(R"({"type":"sendZombie","zombie":"conehead_zombie","row":2})");

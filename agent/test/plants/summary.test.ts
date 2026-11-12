@@ -59,7 +59,27 @@ describe("summarizePlants", () => {
   it("says when the level is still waiting for its seed packets to be chosen", () => {
     const waiting = "The level hasn't started yet: it's waiting for its seed packets to be chosen.";
     expect(summarizePlants(fixture("1-9-versus-chooser")).split("\n")[0]).toBe(waiting);
+    expect(summarizePlants(fixture("1-9-versus-chooser-unpicked")).split("\n")[0]).toBe(waiting);
     expect(summarizePlants(fixture("1-9-versus-plants-start"))).not.toContain(waiting);
+  });
+
+  it("calls nothing missing at the seed chooser that the game only sets out once play begins (D63)", () => {
+    // At the chooser the game hasn't filled the bank, put out the mowers or shown the shovel yet.
+    const atChooser = summarizePlants(fixture("1-9-versus-chooser-picked"), { shovel: true });
+    expect(atChooser).not.toContain("Seed packets:");
+    expect(atChooser).not.toContain("shovel");
+    expect(atChooser).not.toContain("Lawnmowers");
+    // Once play begins, the same level has all three.
+    const inPlay = summarizePlants(fixture("1-9-versus-plants-start"), { shovel: true });
+    expect(inPlay).toContain("\nSeed packets:\n- peashooter: 100 sun.");
+    expect(inPlay).not.toContain("shovel");
+    expect(inPlay).toContain("Lawnmowers left in rows: 0, 1, 2, 3, 4.");
+  });
+
+  it("names the plants' pick while the level waits at its seed chooser for every player to be ready (D63)", () => {
+    expect(summarizePlants(fixture("1-9-versus-chooser-picked")).split("\n")[0]).toBe(
+      "The level hasn't started yet: your seed packets are picked (peashooter, sunflower, cherry_bomb, wall_nut, potato_mine, snow_pea), and it starts once every player is ready.",
+    );
   });
 
   it("in a versus level, shows the zombie side's points under the sun; in a normal level, no zombie side", () => {

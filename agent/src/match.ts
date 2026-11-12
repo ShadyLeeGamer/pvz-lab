@@ -445,6 +445,12 @@ export async function runMatch(settings: MatchSettings, options: MatchOptions = 
       }
     } else {
       print(clock === "waits" ? `The game is paused while Claude thinks; each wait plays at ${speed}x.` : `Game time will run at ${speed}x.`);
+      // A level that asks for seeds waits at its seed chooser, with the plants' pick, until every player is
+      // ready, as the game's own lobby; then the host presses its Let's Rock (D63).
+      if (lobby && chooser && (await everyoneReady())) {
+        const rocked = await client.control({ type: "letsRock" });
+        if (!rocked.ok) throw new Error(`couldn't start play from the seed chooser: ${rocked.error.message}`);
+      }
     }
 
     const playing = lobbyFilled && (await waitForPlay(client, versus, () => givenUp() || (launched("plants") && ends.has("plants"))));

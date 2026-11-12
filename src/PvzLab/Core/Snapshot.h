@@ -212,6 +212,14 @@ namespace PvzLab
 		std::optional<int>				mTicksLeft;				// while stepping
 	};
 
+	// A seed chooser that's open: the seeds in its bank so far, in bank order (Crazy Dave's too), and how
+	// many slots the bank has. The level's own seed bank only gets them once the chooser closes.
+	struct SeedChooserInfo
+	{
+		std::vector<std::string>		mPicked;
+		int								mSlots = 0;
+	};
+
 	struct Snapshot
 	{
 		bool							mFullView = true;		// false once ScreenView() has removed hidden information
@@ -225,6 +233,7 @@ namespace PvzLab
 		bool							mMinimized = false;		// game time stands still while the window is minimized
 		bool							mLoaded = false;		// the game has finished loading; until then its loop can stall
 		std::optional<BoardInfo>		mBoard;					// empty outside a level
+		std::optional<SeedChooserInfo>	mSeedChooser;			// empty unless a seed chooser is open
 		std::optional<VersusInfo>		mVersus;				// empty unless a versus level is in play
 		std::optional<bool>				mVersusPending;			// full view only, for tests: a versus start's level hasn't reached play yet
 	};

@@ -225,7 +225,7 @@ namespace PvzLab
 
 		std::variant<Control, Problem> ReadChooseSeeds(const Json& theJson, Fields& theFields)
 		{
-			theFields.Allow({ "seeds", "then" });
+			theFields.Allow({ "seeds", "then", "start" });
 			if (theFields.Error())
 				return *theFields.Error();
 
@@ -237,6 +237,14 @@ namespace PvzLab
 				return *aProblem;
 			if (std::optional<Problem> aProblem = ReadThen(theJson, aChoose.mThenRun))
 				return *aProblem;
+			if (auto aStart = theJson.find("start"); aStart != theJson.end())
+			{
+				if (!aStart->is_boolean())
+					return Bad("\"start\" must be true or false");
+				aChoose.mStart = aStart->get<bool>();
+				if (!aChoose.mStart && theJson.contains("then"))
+					return Bad("\"then\" is for a pick that starts play; with \"start\": false, letsRock starts it");
+			}
 			return aChoose;
 		}
 	}
@@ -359,7 +367,17 @@ namespace PvzLab
 			return ReadStartLevel(aJson, aFields);
 		if (aType == "chooseSeeds")
 			return ReadChooseSeeds(aJson, aFields);
-		return Bad(std::format("unknown control \"{}\"; expected freeze, run, step, startLevel or chooseSeeds", aType));
+		if (aType == "letsRock")
+		{
+			aFields.Allow({ "then" });
+			if (aFields.Error())
+				return *aFields.Error();
+			LetsRock aRock;
+			if (std::optional<Problem> aProblem = ReadThen(aJson, aRock.mThenRun))
+				return *aProblem;
+			return aRock;
+		}
+		return Bad(std::format("unknown control \"{}\"; expected freeze, run, step, startLevel, chooseSeeds or letsRock", aType));
 	}
 
 	std::optional<int> LevelFromName(std::string_view theName)

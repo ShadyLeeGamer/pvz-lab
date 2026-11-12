@@ -40,7 +40,8 @@ function plantRules({ clock, speed, tools }: Session): string[] {
     rules.push("Start a level with start_level. From 1-8 on, a level first asks which seed packets to bring: start_level shows the choices and what each costs.");
   }
   if (has("choose_seeds")) {
-    rules.push("The level waits at its seed chooser until you choose which seed packets to bring: choose_seeds shows the choices and what each costs, then picks them.");
+    const again = has("ready") ? " You can pick again until you call ready." : "";
+    rules.push(`The level waits at its seed chooser until you choose which seed packets to bring: choose_seeds shows the choices and what each costs, then picks them.${again}`);
   }
   rules.push(...readyRule(has, has("choose_seeds") ? "look at the game, choose your seed packets" : "look at the game", "moves"));
   if (clock === "waits") {

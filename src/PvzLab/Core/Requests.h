@@ -81,9 +81,16 @@ namespace PvzLab
 	{
 		std::vector<std::string>		mSeeds;
 		bool							mThenRun = false;
+		bool							mStart = true;			// false: only picks, and the chooser stays open for a LetsRock
 	};
 
-	using Control = std::variant<Freeze, Run, Step, StartLevel, ChooseSeeds>;
+	// Starts play from the seed chooser that's open now, with the seeds picked there, as its Let's Rock button does.
+	struct LetsRock
+	{
+		bool							mThenRun = false;
+	};
+
+	using Control = std::variant<Freeze, Run, Step, StartLevel, ChooseSeeds, LetsRock>;
 	using Request = std::variant<Action, Control>;
 
 	enum class ProblemCode

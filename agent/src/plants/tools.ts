@@ -117,23 +117,31 @@ export function registerPlantTools(server: McpServer, tools: readonly ToolName[]
   }
 
   // For a level someone else started, such as a match's host: it waits at its seed chooser. Picking
-  // starts play, and whoever started the level runs game time from then on.
+  // starts play, and whoever started the level runs game time from then on. With a ready check, the pick
+  // stays on the chooser, where the plants can pick again until they're ready, and the host starts play
+  // once every player is (D63).
   if (enabled.has("choose_seeds")) {
+    const after = context.lobby
+      ? "The level starts once every player is ready, and until you call ready you can pick again."
+      : "Play starts once they're picked.";
     server.registerTool(
       "choose_seeds",
       {
         title: "Choose seed packets",
         description:
           "Picks the seed packets to bring, on the seed chooser the level is waiting at. Call it without seeds to see the choices " +
-          "and their costs, then again with the ones you pick. Play starts once they're picked.",
+          `and their costs, then again with the ones you pick. ${after}`,
         inputSchema: {
           seeds: z.array(z.string().min(1)).optional().describe("The seed packets to bring, by name."),
         },
       },
       (input) =>
         logged(context, "choose_seeds", input, async () => {
+          const { lobby } = context;
+          const staying = lobby !== undefined && !lobby.started;
+          if (staying && lobby.isReady("plants")) return reply("You've said you're ready, so your seed packets are final.", true);
           const seeds = input.seeds?.map(normalizeName);
-          const result = await game.control({ type: "chooseSeeds", seeds: seeds ?? [] });
+          const result = await game.control({ type: "chooseSeeds", seeds: seeds ?? [], ...(staying ? { start: false } : {}) });
           if (!result.ok) {
             if (result.error.code === "bad_seeds" && result.error.choices) {
               const why = seeds ? `Not chosen: ${result.error.message}.` : `The level asks you to choose ${result.error.pick} seed packets.`;
@@ -142,14 +150,14 @@ export function registerPlantTools(server: McpServer, tools: readonly ToolName[]
             if (result.error.code === "not_at_seed_chooser") return reply("There's no seed chooser open: the seed packets are already chosen.", true);
             return reply(`Not chosen: ${result.error.message}.`, true);
           }
-          const next = context.lobby && !context.lobby.started ? "Call ready once you're set: the match starts when every player is ready." : "Play is starting.";
+          const next = staying ? "Call ready once you're set: the level starts when every player is ready, and until then you can pick again." : "Play is starting.";
           return reply(`Chose ${(seeds ?? []).join(", ")}. ${next}\n\n${await show()}`);
         }),
     );
   }
 
   // A match with a player on each side starts once every player has said it's ready (D62). The plants
-  // choose their seed packets first, as play only begins once they have.
+  // choose their seed packets first: a level with a seed chooser waits there, with their pick, until then.
   if (enabled.has("ready")) {
     server.registerTool(
       "ready",
@@ -163,7 +171,10 @@ export function registerPlantTools(server: McpServer, tools: readonly ToolName[]
         logged(context, "ready", {}, async () => {
           const { lobby } = context;
           if (!lobby) return reply(NO_READY_CHECK);
-          if ((await game.state()).scene === "level_intro") return reply("Choose your seed packets with choose_seeds first: the level is waiting for them.", true);
+          const { scene, seedChooser } = await game.state();
+          if (scene === "level_intro" && (!seedChooser || seedChooser.picked.length < seedChooser.slots)) {
+            return reply("Choose your seed packets with choose_seeds first: the level is waiting for them.", true);
+          }
           lobby.markReady("plants");
           return reply(`${await awaitStart(lobby)}\n\n${await show()}`);
         }),

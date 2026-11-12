@@ -21,6 +21,15 @@ function zombieSideLine(versus: NonNullable<GameState["versus"]>): string {
   return `The zombie side has ${versus.points} point${versus.points === 1 ? "" : "s"} left to spend on wave ${versus.wave}.`;
 }
 
+// At the seed chooser: what the level waits for. With a ready check, the plants' pick stays in its bank
+// until every player is ready (D63).
+function chooserLine(chooser: GameState["seedChooser"]): string {
+  if (chooser && chooser.slots > 0 && chooser.picked.length === chooser.slots) {
+    return `The level hasn't started yet: your seed packets are picked (${list(chooser.picked)}), and it starts once every player is ready.`;
+  }
+  return "The level hasn't started yet: it's waiting for its seed packets to be chosen.";
+}
+
 export interface SummaryOptions {
   shovel?: boolean; // the player can dig plants up, so say when the level has no shovel
 }
@@ -32,17 +41,23 @@ export function summarizePlants(state: GameState, options: SummaryOptions = {}):
     return "No level is being played right now.";
   }
 
+  // Until play begins, the game hasn't set everything out: a seed chooser fills the seed bank as it closes, the
+  // lawnmowers come after it (CutScene::PlaceLawnItems) and the shovel as play starts (CutScene::ShowShovel).
+  // So at the intro, the summary names what's there and calls nothing missing.
+  const intro = state.scene === "level_intro";
   const lines: string[] = [];
   if (board.result === "won") lines.push(`You won level ${board.levelName}!`);
   if (board.result === "lost") lines.push(`The zombies got into your house. Level ${board.levelName} is lost.`);
-  if (state.scene === "level_intro") lines.push("The level hasn't started yet: it's waiting for its seed packets to be chosen.");
+  if (intro) lines.push(chooserLine(state.seedChooser));
   lines.push(...levelLines(state, board));
   const flying = board.sunSpendable - board.sun;
   lines.push(`Sun: ${board.sunSpendable} to spend${flying > 0 ? ` (${flying} of it still flying to the counter)` : ""}.`);
   if (state.versus) lines.push(zombieSideLine(state.versus));
 
-  lines.push("", "Seed packets:", ...board.seedPackets.map((packet) => packetLine(packet, board.sunSpendable)));
-  if (options.shovel && !board.shovel) lines.push("This level has no shovel, so nothing can be dug up.");
+  if (!intro || board.seedPackets.length > 0) {
+    lines.push("", "Seed packets:", ...board.seedPackets.map((packet) => packetLine(packet, board.sunSpendable)));
+  }
+  if (options.shovel && !board.shovel && !intro) lines.push("This level has no shovel, so nothing can be dug up.");
 
   const lastRow = board.lawn.rows.length - 1;
   lines.push(
@@ -62,7 +77,8 @@ export function summarizePlants(state: GameState, options: SummaryOptions = {}):
   lines.push(suns.length > 0 ? `Suns waiting to be collected: ${suns.length} (${sunValue} sun).` : "Suns waiting to be collected: none.");
 
   const mowerRows = board.mowers.filter((mower) => mower.state === "ready" || mower.state === "rolling_in").map((mower) => mower.row);
-  lines.push(mowerRows.length > 0 ? `Lawnmowers left in rows: ${list(mowerRows)}.` : "Lawnmowers left: none.");
+  if (mowerRows.length > 0) lines.push(`Lawnmowers left in rows: ${list(mowerRows)}.`);
+  else if (!intro) lines.push("Lawnmowers left: none.");
   for (const mower of board.mowers.filter((m) => m.state === "triggered")) lines.push(`A lawnmower is clearing row ${mower.row}.`);
 
   return lines.join("\n");

@@ -83,4 +83,10 @@ describe("summarizeZombies", () => {
         "The level hasn't started yet: the plants are choosing their seed packets. Play begins once they have.",
     );
   });
+
+  it("shows the plants' pick while the level waits at its seed chooser for every player to be ready (D63)", () => {
+    expect(summarizeZombies(fixture("1-9-versus-zombies-chooser-picked")).split("\n")[1]).toBe(
+      "The level hasn't started yet: the plants have picked their seed packets (peashooter, sunflower, cherry_bomb, wall_nut, potato_mine, snow_pea). Play begins once every player is ready.",
+    );
+  });
 });

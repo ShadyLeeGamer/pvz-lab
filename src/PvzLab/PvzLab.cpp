@@ -268,8 +268,32 @@ namespace PvzLab
 						aReplies.emplace_back(aPending, Refused(MakeProblem(ProblemCode::NotAtSeedChooser)));
 						continue;
 					}
+					// Only picking: the chooser stays open, with the game as it was, until a letsRock.
+					if (!aChoose->mStart)
+					{
+						std::optional<Problem> aProblem = PickSeeds(aChoose->mSeeds, false);
+						aReplies.emplace_back(aPending, aProblem ? Refused(*aProblem) : ClockReply());
+						continue;
+					}
 					gClock.FastForward();
 					StartLevel aStart{ CurrentLevel(), aChoose->mSeeds, aChoose->mThenRun };
+					gLong = LongRequest{ .mPending = aPending, .mStart = aStart, .mLevelBegun = true, .mChooseOnly = true };
+				}
+				else if (const LetsRock* aRock = std::get_if<LetsRock>(&aControl))
+				{
+					if (WhatIntroWaitsFor() != IntroWait::SeedChooser)
+					{
+						aReplies.emplace_back(aPending, Refused(MakeProblem(ProblemCode::NotAtSeedChooser)));
+						continue;
+					}
+					if (std::optional<Problem> aProblem = StartFromSeedChooser())
+					{
+						aReplies.emplace_back(aPending, Refused(*aProblem));
+						continue;
+					}
+					// The chooser has closed; the intro runs on to play as after a pick, and is answered the same way.
+					gClock.FastForward();
+					StartLevel aStart{ CurrentLevel(), {}, aRock->mThenRun };
 					gLong = LongRequest{ .mPending = aPending, .mStart = aStart, .mLevelBegun = true, .mChooseOnly = true };
 				}
 			}
@@ -311,7 +335,7 @@ namespace PvzLab
 				switch (WhatIntroWaitsFor())
 				{
 				case IntroWait::SeedChooser:
-					aProblem = PickSeeds(gLong->mStart->mSeeds);
+					aProblem = PickSeeds(gLong->mStart->mSeeds, true);
 					break;
 				case IntroWait::CrazyDave:
 					aProblem = MakeProblem(ProblemCode::NeedsInput, "Crazy Dave is talking; levels that start with him aren't supported yet");
