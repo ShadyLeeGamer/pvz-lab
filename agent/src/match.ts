@@ -29,6 +29,7 @@ import {
   agentsFile,
   agyLauncher,
   agySettings,
+  claimSeatFolder,
   claudeLauncher,
   claudeSettings,
   findAgy,
@@ -225,6 +226,21 @@ async function until(done: () => boolean, giveUp: () => boolean): Promise<boolea
   return true;
 }
 
+// A run folder of its own: a match started in the same second as another, such as one beside it, gets
+// "-2", "-3" and so on (D65).
+export async function newRunFolder(runsDir: string, name: string): Promise<string> {
+  await mkdir(runsDir, { recursive: true });
+  for (let n = 1; ; n++) {
+    const dir = join(runsDir, n === 1 ? name : `${name}-${n}`);
+    try {
+      await mkdir(dir);
+      return dir;
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
+    }
+  }
+}
+
 // The last game time a player was shown, from the summaries in its tool calls (after a win the board
 // is gone).
 async function lastGameSeconds(movesFile: string): Promise<number | undefined> {
@@ -249,8 +265,7 @@ export async function runMatch(settings: MatchSettings, options: MatchOptions = 
   const shows = (side: Side) => (side === "zombies" && settings.plants === "human" ? undefined : (line: string) => print(`${label(side)}${line}`));
 
   const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-  const runDir = join(options.runsDir ?? fileURLToPath(new URL("../runs/", import.meta.url)), `${stamp}-${settings.name}`);
-  await mkdir(runDir, { recursive: true });
+  const runDir = await newRunFolder(options.runsDir ?? fileURLToPath(new URL("../runs/", import.meta.url)), `${stamp}-${settings.name}`);
   print(`Run folder: ${runDir}`);
 
   const game = await launchGame(readGameConfig());
@@ -259,6 +274,7 @@ export async function runMatch(settings: MatchSettings, options: MatchOptions = 
   const stoppedEarly = new Set<Side>();
   const settled: Promise<void>[] = []; // each player's end, once it's been recorded
   let urlSeats: UrlSeats | undefined;
+  const seatFolders: (() => Promise<void>)[] = []; // each seat folder's release, for the end of the match
   const toldItsOver = new Set<Side>(); // URL seats whose player a tool has told the level is over
   let decided: string | undefined;
   const stopAll = (): void => {
@@ -359,8 +375,9 @@ export async function runMatch(settings: MatchSettings, options: MatchOptions = 
         }
         const { dir, prompt } = prepared.get(seat.side)!;
         // The seat's own folder, outside this repo, where any app plays from; each match writes its link
-        // and brief there.
-        const folder = join(seatsDir, seat.side);
+        // and brief there. A match beside another takes the side's next free folder (D65).
+        const { folder, release } = await claimSeatFolder(seatsDir, seat.side);
+        seatFolders.push(release);
         const spec = specs.get(seat.side)!;
         const claude = findClaude();
         for (const [file, content] of Object.entries(seatFolderFiles(seat.url, agentsFile(spec.brief, await seatTools(spec)), seat.side))) {
@@ -385,7 +402,8 @@ export async function runMatch(settings: MatchSettings, options: MatchOptions = 
           const [app, launcher] = settings[seat.side] === "agy" ? ["Antigravity CLI", launchers.agy] : ["Claude Code", launchers.claude];
           print(`The ${seat.side}' seat: ${seat.url}`);
           print(`  Opening ${app} in a window of its own. To open it again, run ${launcher} in a new terminal.`);
-          (options.openWindow ?? openWindow)(`pvz-lab ${seat.side}: ${app}`, launcher, (error) =>
+          // Titled after the seat's folder, so the windows of matches side by side tell apart.
+          (options.openWindow ?? openWindow)(`pvz-lab ${basename(folder)}: ${app}`, launcher, (error) =>
             print(`  Couldn't open its window (${error.message}): run ${launcher} in a new terminal.`),
           );
         } else for (const line of joinLines(seat.side, seat.url, launchers)) print(line);
@@ -548,6 +566,7 @@ export async function runMatch(settings: MatchSettings, options: MatchOptions = 
     stopAll();
     await Promise.all(settled);
     await urlSeats?.close();
+    await Promise.all(seatFolders.map((release) => release()));
     await game.stop();
   }
 }

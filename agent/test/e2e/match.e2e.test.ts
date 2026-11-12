@@ -1,10 +1,10 @@
 // Matches through the real game, with scripted players in Claude Code's place. Each one joins its seat on
 // the host's MCP server over HTTP, as the host configures Claude Code to, or as any MCP app would at a URL
 // seat, and plays a short script.
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
@@ -13,6 +13,7 @@ import { matchFromFlags, matchFromSession, runMatch } from "../../src/match.ts";
 import { NOT_READY, sleep } from "../../src/mcp/shared.ts";
 import type { LaunchPlayer, PlayerSpec } from "../../src/player.ts";
 import { loadSession, type Side } from "../../src/session.ts";
+import { SEAT_LOCK } from "../../src/url-seats.ts";
 
 type Call = (name: string, args?: Record<string, unknown>) => Promise<{ text: string; isError: boolean }>;
 type Script = (call: Call, stopped: () => boolean) => Promise<void>;
@@ -340,5 +341,40 @@ describe("matches with scripted players (launch the game; need agent/.env)", () 
     expect(result.players.plants).toMatchObject({ toolCalls: 7, stoppedBeforeTheEnd: true });
     expect(printed.at(-1)).toBe("Result: level 1-8 unfinished after 7 tool calls.");
     expect(lines(join(runDir, "plants", "moves.jsonl")).map((move) => move.tool)).toEqual(["get_state", ...Array(3).fill(["place_plant", "wait"]).flat()]);
+  }, 300_000);
+
+  it("plays two matches side by side, each with its own game, run folder and seat folder (D65)", async () => {
+    const seatsDir = join(runsDir, "seats-side-by-side");
+    // Agy on the plants against the level, its window noted instead of opened, and a scripted player at its seat.
+    const settings = matchFromFlags(["1-2", "--plants", "agy", "--zombies", "level", "--windows", "--speed", "50"]);
+    const play = async () => {
+      const printed: string[] = [];
+      const titles: string[] = [];
+      const match = runMatch(settings, { print: (line) => printed.push(line), runsDir, seatsDir, openWindow: (title) => titles.push(title) });
+      const label = "The plants' seat: ";
+      let url: string | undefined;
+      while (!(url = printed.find((line) => line.startsWith(label))?.slice(label.length))) await sleep(100);
+      const client = new Client({ name: "side-by-side", version: "test" });
+      await client.connect(new StreamableHTTPClientTransport(new URL(url)));
+      await plantsUntilOver(caller(client), () => false);
+      const { runDir, result } = await match;
+      await client.close().catch(() => {});
+      const folder = readFileSync(join(runDir, "plants", "agy.cmd"), "utf8").match(/cd \/d "([^"]+)"/)![1]!;
+      return { runDir, result, url, titles, folder };
+    };
+    const both = await Promise.all([play(), play()]);
+
+    // Both levels played to their end at the same time, each in a game and run folder of its own.
+    for (const { result } of both) expect(["won", "lost"]).toContain(result.outcome);
+    expect(new Set(both.map(({ runDir }) => runDir)).size).toBe(2);
+    expect(new Set(both.map(({ url }) => url)).size).toBe(2);
+    // One took the side's own seat folder and the other the next one, each with its own match's link, and
+    // each gave its folder back at the end.
+    expect(both.map(({ folder }) => folder).sort()).toEqual([join(seatsDir, "plants"), join(seatsDir, "plants-2")]);
+    for (const { url, titles, folder } of both) {
+      expect(JSON.parse(readFileSync(join(folder, ".agents", "mcp_config.json"), "utf8")).mcpServers.pvz.serverUrl).toBe(url);
+      expect(titles).toEqual([`pvz-lab ${basename(folder)}: Antigravity CLI`]);
+      expect(existsSync(join(folder, SEAT_LOCK))).toBe(false);
+    }
   }, 300_000);
 });

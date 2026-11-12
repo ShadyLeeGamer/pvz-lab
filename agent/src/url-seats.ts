@@ -8,6 +8,7 @@
 import { spawn } from "node:child_process";
 import { randomBytes, randomUUID, timingSafeEqual } from "node:crypto";
 import { existsSync } from "node:fs";
+import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import type { Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { join } from "node:path";
@@ -123,6 +124,70 @@ export async function openUrlSeats(specs: Map<Side, SeatSpec>, onJoin?: (side: S
       await new Promise<void>((resolve) => http.close(() => resolve()));
     },
   };
+}
+
+// A seat's own folder, where its app plays from: <seatsDir>\<side>, or while another match is using that
+// one, <side>-2, <side>-3 and so on, so matches can run side by side (D65). A lock file in the folder holds
+// the id of the match's process, and a lock whose process has gone, such as a match that crashed, is
+// taken over. The first folder stays the one a match on its own uses, as before.
+export const SEAT_LOCK = ".pvz-lab-match.lock";
+const MAX_SEAT_FOLDERS = 20;
+// A lock that's still empty was made a moment ago by a match that hasn't written its id yet.
+const NEW_LOCK_MS = 10_000;
+
+export interface SeatFolder {
+  folder: string;
+  release: () => Promise<void>; // gives the folder back, unless another match has taken it over
+}
+
+export async function claimSeatFolder(seatsDir: string, side: Side, pid = process.pid): Promise<SeatFolder> {
+  for (let n = 1; n <= MAX_SEAT_FOLDERS; n++) {
+    const folder = join(seatsDir, n === 1 ? side : `${side}-${n}`);
+    const lock = join(folder, SEAT_LOCK);
+    await mkdir(folder, { recursive: true });
+    if (!(await takeLock(lock, pid))) continue;
+    const release = async () => {
+      if ((await lockHolder(lock)) === pid) await rm(lock, { force: true });
+    };
+    return { folder, release };
+  }
+  throw new Error(`no free seat folder for the ${side} in ${seatsDir}: ${MAX_SEAT_FOLDERS} matches are using them`);
+}
+
+// Makes the lock, or takes over one whose match has gone. False while a running match holds it.
+async function takeLock(lock: string, pid: number): Promise<boolean> {
+  if (await makeLock(lock, pid)) return true;
+  const holder = await lockHolder(lock);
+  const made = await stat(lock).then((info) => info.mtimeMs, () => undefined);
+  if (made === undefined) return makeLock(lock, pid); // given back meanwhile
+  if (holder === undefined ? Date.now() - made < NEW_LOCK_MS : processRuns(holder)) return false;
+  await rm(lock, { force: true });
+  return makeLock(lock, pid); // false if another match took it over first
+}
+
+async function makeLock(lock: string, pid: number): Promise<boolean> {
+  try {
+    await writeFile(lock, `${pid}\n`, { flag: "wx" });
+    return true;
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === "EEXIST") return false;
+    throw error;
+  }
+}
+
+async function lockHolder(lock: string): Promise<number | undefined> {
+  const pid = Number.parseInt(await readFile(lock, "utf8").catch(() => ""), 10);
+  return Number.isInteger(pid) && pid > 0 ? pid : undefined;
+}
+
+// Signal 0 only asks whether the process exists; EPERM means it does, run by someone else.
+function processRuns(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
 }
 
 // The files an app finds the seat's link and brief in when it plays from the seat's own folder, by path

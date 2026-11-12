@@ -1,20 +1,27 @@
 // URL seats over real HTTP on this PC, with stand-in games: who can connect, what each seat offers, how
 // its moves are counted, and how an app that connects again starts over. The end-to-end tests play a
 // match through URL seats against the real game.
+import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
+import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import { request } from "node:http";
+import { tmpdir } from "node:os";
+import { join as joinPath } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { matchFromFlags, seatSession } from "../src/match.ts";
 import type { Side } from "../src/session.ts";
 import {
   agentsFile,
   agyLauncher,
   agySettings,
+  claimSeatFolder,
   claudeLauncher,
   claudeSettings,
   joinLines,
   openUrlSeats,
+  SEAT_LOCK,
   seatFolderFiles,
   seatTools,
   windowCommand,
@@ -276,5 +283,54 @@ describe("joining a URL seat", () => {
 
   it("opens a launcher in a window of its own, titled after its side and app (D60)", () => {
     expect(windowCommand("pvz-lab zombies: Antigravity CLI", "C:\\runs\\a match\\zombies\\agy.cmd")).toBe('start "pvz-lab zombies: Antigravity CLI" "C:\\runs\\a match\\zombies\\agy.cmd"');
+  });
+});
+
+// The id of a process that has ended, as a match's that crashed would be.
+async function endedProcessId(): Promise<number> {
+  const child = spawn(process.execPath, ["-e", ""]);
+  await new Promise((resolve) => child.on("close", resolve));
+  return child.pid!;
+}
+
+describe("seat folders for matches side by side (D65)", () => {
+  let seatsDir: string;
+  const folder = (name: string) => joinPath(seatsDir, name);
+  const lock = (name: string) => joinPath(seatsDir, name, SEAT_LOCK);
+
+  beforeEach(async () => {
+    seatsDir = await mkdtemp(joinPath(tmpdir(), "pvz-lab-seat-folders-"));
+  });
+
+  afterEach(async () => {
+    await rm(seatsDir, { recursive: true, force: true });
+  });
+
+  it("gives a match the side's own folder, and each match beside it the next free one", async () => {
+    const claimed = [await claimSeatFolder(seatsDir, "plants"), await claimSeatFolder(seatsDir, "plants"), await claimSeatFolder(seatsDir, "zombies"), await claimSeatFolder(seatsDir, "plants")];
+    expect(claimed.map((seat) => seat.folder)).toEqual([folder("plants"), folder("plants-2"), folder("zombies"), folder("plants-3")]);
+  });
+
+  it("gives a folder back when its match ends, for the next match to take", async () => {
+    const first = await claimSeatFolder(seatsDir, "plants");
+    await claimSeatFolder(seatsDir, "plants");
+    await first.release();
+    expect(existsSync(lock("plants"))).toBe(false);
+    expect((await claimSeatFolder(seatsDir, "plants")).folder).toBe(folder("plants"));
+  });
+
+  it("takes over the folder of a match that has gone, such as one that crashed", async () => {
+    await mkdir(folder("plants"));
+    await writeFile(lock("plants"), `${await endedProcessId()}\n`);
+    expect((await claimSeatFolder(seatsDir, "plants")).folder).toBe(folder("plants"));
+  });
+
+  it("leaves a lock alone while it's new and empty, as a match locking it hasn't written its id yet, but not once it's old", async () => {
+    await mkdir(folder("zombies"));
+    await writeFile(lock("zombies"), "");
+    expect((await claimSeatFolder(seatsDir, "zombies")).folder).toBe(folder("zombies-2"));
+    const minuteAgo = new Date(Date.now() - 60_000);
+    await utimes(lock("zombies"), minuteAgo, minuteAgo);
+    expect((await claimSeatFolder(seatsDir, "zombies")).folder).toBe(folder("zombies"));
   });
 });

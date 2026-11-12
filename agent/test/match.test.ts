@@ -1,9 +1,12 @@
 // How pnpm match's flags and pnpm play's session files turn into a match's settings, and the session the
 // host writes for each player. The end-to-end tests play matches with them.
 import { existsSync } from "node:fs";
+import { mkdtemp, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { matchFromFlags, matchFromSession, playerPlaces, seatSession } from "../src/match.ts";
+import { matchFromFlags, matchFromSession, newRunFolder, playerPlaces, seatSession } from "../src/match.ts";
 import { loadSession } from "../src/session.ts";
 
 const shipped = (name: string) => fileURLToPath(new URL(`../sessions/${name}`, import.meta.url));
@@ -128,5 +131,19 @@ describe("seatSession", () => {
     expect(zombies).toMatchObject({ side: "zombies", level: "1-9", clock: "realtime", speed: 5, tools: ["ready", "get_state", "send_zombie", "wait"] });
     expect(zombies.brief).toMatch(/[\\/]prompts[\\/]zombies\.md$/);
     expect(existsSync(zombies.brief)).toBe(true);
+  });
+});
+
+describe("newRunFolder", () => {
+  it("gives each match a run folder of its own, even matches started in the same second (D65)", async () => {
+    const runsDir = await mkdtemp(join(tmpdir(), "pvz-lab-run-folders-"));
+    try {
+      const name = "2026-11-12T20-30-00-match-1-9";
+      const folders = await Promise.all([newRunFolder(runsDir, name), newRunFolder(runsDir, name), newRunFolder(runsDir, name)]);
+      expect(folders.sort()).toEqual([name, `${name}-2`, `${name}-3`].map((folder) => join(runsDir, folder)));
+      expect(folders.every((folder) => existsSync(folder))).toBe(true);
+    } finally {
+      await rm(runsDir, { recursive: true, force: true });
+    }
   });
 });
