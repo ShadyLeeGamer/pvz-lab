@@ -15,9 +15,11 @@ function plantNote(plant: Plant): string | undefined {
   return notes.length > 0 ? `- ${plant.type} at column ${plant.col}, row ${plant.row}: ${notes.join(", ")}` : undefined;
 }
 
-// In a versus level a player sends the zombies, paid by each wave, and its points are no secret.
+// In a versus level a player sends the zombies, paid by each wave, and its points are no secret (D64). Spent
+// points read as spent: "0 points left" once made a player wonder how a zombie could be on the lawn.
 function zombieSideLine(versus: NonNullable<GameState["versus"]>): string {
   if (versus.wave === 0) return "The zombie side has no points yet: the first wave pays it when it arrives.";
+  if (versus.points === 0) return `The zombie side has spent all of wave ${versus.wave}'s points.`;
   return `The zombie side has ${versus.points} point${versus.points === 1 ? "" : "s"} left to spend on wave ${versus.wave}.`;
 }
 

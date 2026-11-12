@@ -75,6 +75,9 @@ export function registerPlantTools(server: McpServer, tools: readonly ToolName[]
     const now = await look(context);
     return describe(now.state, now.levelName ?? levelName);
   };
+  // A move refused in play still shows the game under the reason: the lawn has moved on since the player
+  // last looked, and the reason alone leaves it guessing.
+  const refuse = async (why: string, levelName?: string) => reply(`${why}\n\n${await show(levelName)}`, true);
   // In a chat app nothing runs until the first start_level.
   const noGameYet = (): boolean => context.starter !== undefined && !context.starter.started;
 
@@ -224,10 +227,10 @@ export function registerPlantTools(server: McpServer, tools: readonly ToolName[]
           const packets = state.board!.seedPackets;
           const packet = packets.find((p) => p.plant === normalizeName(input.plant));
           if (!packet) {
-            return reply(`You don't have a ${input.plant} seed packet. Your packets: ${packets.map((p) => p.plant).join(", ")}.`, true);
+            return refuse(`You don't have a ${input.plant} seed packet. Your packets: ${packets.map((p) => p.plant).join(", ")}.`, levelName);
           }
           const result = await game.act({ type: "placePlant", slot: packet.slot, col: input.col, row: input.row });
-          if (!result.ok) return reply(`Not planted: ${result.error.message}.`, true);
+          if (!result.ok) return refuse(`Not planted: ${result.error.message}.`, levelName);
           return reply(`Planted a ${packet.plant} at column ${input.col}, row ${input.row}.\n\n${await show(levelName)}`);
         }),
     );
@@ -258,7 +261,7 @@ export function registerPlantTools(server: McpServer, tools: readonly ToolName[]
           if (levelIsOver(state)) return reply(endOfLevel(state, levelName), true);
           const plant = input.plant === undefined ? undefined : normalizeName(input.plant);
           const result = await game.act({ type: "digUp", col: input.col, row: input.row, plant });
-          if (!result.ok) return reply(`Not dug up: ${result.error.message}.`, true);
+          if (!result.ok) return refuse(`Not dug up: ${result.error.message}.`, levelName);
           const dug = result.reply.plant!;
           return reply(`Dug up the ${dug.type} at column ${dug.col}, row ${dug.row}.\n\n${await show(levelName)}`);
         }),
@@ -280,7 +283,7 @@ export function registerPlantTools(server: McpServer, tools: readonly ToolName[]
           const { state, levelName } = await look(context);
           if (levelIsOver(state)) return reply(endOfLevel(state, levelName), true);
           const result = await game.act({ type: "collectSun" });
-          if (!result.ok) return reply(`No sun collected: ${result.error.message}.`, true);
+          if (!result.ok) return refuse(`No sun collected: ${result.error.message}.`, levelName);
           const { collected = 0, value = 0 } = result.reply;
           const what = collected === 0 ? "There was no sun to collect." : `Collected ${collected} sun${collected === 1 ? "" : "s"} worth ${value}.`;
           return reply(`${what}\n\n${await show(levelName)}`);

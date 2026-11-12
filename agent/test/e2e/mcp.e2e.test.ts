@@ -66,10 +66,14 @@ describe("the MCP tools playing 1-1 (launches the game; needs agent/.env)", () =
     expect(state.board.sun).toBe(50);
   });
 
-  it("place_plant passes on the game's refusal", async () => {
+  it("place_plant passes on the game's refusal, then shows the game", async () => {
     const { text, isError } = await call("place_plant", { plant: "peashooter", col: 1, row: 2 });
     expect(isError).toBe(true);
-    expect(text).toBe("Not planted: peashooter isn't ready: it's still recharging (0% done).");
+    const [why, game] = text.split("\n\n");
+    expect(why).toBe("Not planted: peashooter isn't ready: it's still recharging (0% done).");
+    // The lawn as it is now, with the peashooter planted a moment ago.
+    expect(game).toMatch(/^Level 1-1 \(day\)\. Game time /);
+    expect(text).toMatch(/^row 2 {2}P \. \. \. \. \. \. \. \.$/m);
   });
 
   it("wait lets exactly the game time asked for pass, at the session's speed", async () => {

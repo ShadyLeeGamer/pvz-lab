@@ -1,5 +1,6 @@
 // The text the plants' side reads, checked against real states captured from the game (test/fixtures).
 import { describe, expect, it } from "vitest";
+import type { GameState } from "../../src/game-client.ts";
 import { summarizePlants } from "../../src/plants/summary.ts";
 import { fixture } from "../fixtures/fixture.ts";
 
@@ -88,5 +89,12 @@ describe("summarizePlants", () => {
     );
     expect(summarizePlants(fixture("1-9-versus-plants"))).toContain("Sun: 25 to spend.\nThe zombie side has 1 point left to spend on wave 1.\n");
     expect(summarizePlants(fixture("1-8-midgame"))).not.toContain("zombie side");
+  });
+
+  it("says the zombie side has spent a wave's points, not that it has none (D64)", () => {
+    const state = fixture("1-9-versus-plants");
+    const spent: GameState = { ...state, versus: { ...state.versus!, points: 0 } };
+    expect(summarizePlants(spent)).toContain("\nThe zombie side has spent all of wave 1's points.\n");
+    expect(summarizePlants(spent)).not.toContain("0 points");
   });
 });

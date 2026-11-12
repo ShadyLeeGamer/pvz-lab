@@ -5,7 +5,7 @@ import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { InMemoryTransport } from "@modelcontextprotocol/sdk/inMemory.js";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { describe, expect, it } from "vitest";
-import type { Game } from "../../src/game-client.ts";
+import { type Game, parseReply } from "../../src/game-client.ts";
 import type { GameStarter } from "../../src/mcp/own-game.ts";
 import { Lobby, NO_READY_CHECK, NOT_READY, sleep } from "../../src/mcp/shared.ts";
 import { registerPlantTools } from "../../src/plants/tools.ts";
@@ -47,6 +47,13 @@ async function call(client: Client, name: string, args: Record<string, unknown> 
   return { text: content[0]?.text ?? "", isError: result.isError === true };
 }
 
+// A refused move in play: its reason, then the first line of the game, which it shows as every reply does.
+function refusal({ text, isError }: { text: string; isError: boolean }) {
+  const [why, game] = text.split("\n\n");
+  return { isError, why, then: game?.split("\n")[0] };
+}
+const LEVEL_1_1 = "Level 1-1 (day). Game time 0.0 s. Waves: 0 of 4 sent (0% through the level).";
+
 describe("MCP tools", () => {
   it("offers only the tools the session lists", async () => {
     const client = await connect(new StandInGame(fixture("1-1-start")), ["get_state", "wait"]);
@@ -69,28 +76,33 @@ describe("MCP tools", () => {
     expect(game.actions).toEqual([{ type: "placePlant", slot: 3, col: 4, row: 1 }]);
   });
 
-  it("place_plant passes on the game's reason when the game refuses", async () => {
+  it("place_plant passes on the game's reason when the game refuses, then shows the game", async () => {
     const game = new StandInGame(fixture("1-1-start"));
     game.replies.placePlant = reply("cant-plant-here");
-    const { text, isError } = await call(await connect(game), "place_plant", { plant: "peashooter", col: 0, row: 0 });
-    expect(isError).toBe(true);
-    expect(text).toBe("Not planted: peashooter can't go at column 0, row 0: that tile is dirt, where nothing grows.");
+    expect(refusal(await call(await connect(game), "place_plant", { plant: "peashooter", col: 0, row: 0 }))).toEqual({
+      isError: true,
+      why: "Not planted: peashooter can't go at column 0, row 0: that tile is dirt, where nothing grows.",
+      then: LEVEL_1_1,
+    });
   });
 
   it("place_plant passes on the game's own hint", async () => {
     // The stand-in answers with the recorded refusal (a mushroom on a gravestone), whatever is asked.
     const game = new StandInGame(fixture("1-1-start"));
     game.replies.placePlant = reply("game-hint");
-    const { text, isError } = await call(await connect(game), "place_plant", { plant: "peashooter", col: 0, row: 2 });
+    const { isError, why, then } = refusal(await call(await connect(game), "place_plant", { plant: "peashooter", col: 0, row: 2 }));
     expect(isError).toBe(true);
-    expect(text).toMatch(/^Not planted: puff_shroom can't go at column \d, row \d: You can't plant on graves\.$/);
+    expect(why).toMatch(/^Not planted: puff_shroom can't go at column \d, row \d: You can't plant on graves\.$/);
+    expect(then).toBe(LEVEL_1_1);
   });
 
   it("place_plant names the packets you do have, without asking the game to plant", async () => {
     const game = new StandInGame(fixture("1-1-start"));
-    const { text, isError } = await call(await connect(game), "place_plant", { plant: "sunflower", col: 1, row: 2 });
-    expect(isError).toBe(true);
-    expect(text).toBe("You don't have a sunflower seed packet. Your packets: peashooter.");
+    expect(refusal(await call(await connect(game), "place_plant", { plant: "sunflower", col: 1, row: 2 }))).toEqual({
+      isError: true,
+      why: "You don't have a sunflower seed packet. Your packets: peashooter.",
+      then: LEVEL_1_1,
+    });
     expect(game.actions).toEqual([]);
   });
 
@@ -119,13 +131,17 @@ describe("MCP tools", () => {
     expect(game.actions).toEqual([{ type: "digUp", col: 3, row: 2, plant: "lily_pad" }]);
   });
 
-  it("dig_up passes on the game's refusal", async () => {
+  it("dig_up passes on the game's refusal, then shows the game", async () => {
     const game = new StandInGame(fixture("1-1-start"));
     const client = await connect(game);
     game.replies.digUp = reply("no-shovel");
-    expect(await call(client, "dig_up", { col: 0, row: 2 })).toEqual({ text: "Not dug up: there's no shovel in this level.", isError: true });
+    expect(refusal(await call(client, "dig_up", { col: 0, row: 2 }))).toEqual({ isError: true, why: "Not dug up: there's no shovel in this level.", then: LEVEL_1_1 });
     game.replies.digUp = reply("nothing-to-dig");
-    expect(await call(client, "dig_up", { col: 8, row: 4 })).toEqual({ text: "Not dug up: there's nothing to dig up at column 8, row 4.", isError: true });
+    expect(refusal(await call(client, "dig_up", { col: 8, row: 4 }))).toEqual({
+      isError: true,
+      why: "Not dug up: there's nothing to dig up at column 8, row 4.",
+      then: LEVEL_1_1,
+    });
   });
 
   it("tells a player that can dig when the level has no shovel", async () => {
@@ -142,6 +158,13 @@ describe("MCP tools", () => {
     // The recording has two suns or more (capture.ts makes sure), and changes each time it's made.
     const { collected, value } = savedReply("suns-collected").body as { collected: number; value: number };
     expect(text.split("\n")[0]).toBe(`Collected ${collected} suns worth ${value}.`);
+  });
+
+  it("collect_sun passes on the game's refusal, then shows the game", async () => {
+    const game = new StandInGame(fixture("1-1-start"));
+    // No refusal of collectSun is recorded, so this is the game's own "paused" one (Core/Requests.cpp).
+    game.replies.collectSun = parseReply(409, { error: { code: "paused", message: "the game is paused" } });
+    expect(refusal(await call(await connect(game), "collect_sun"))).toEqual({ isError: true, why: "No sun collected: the game is paused.", then: LEVEL_1_1 });
   });
 
   it("wait runs exactly the game time asked for while the game is paused, at the session's speed", async () => {

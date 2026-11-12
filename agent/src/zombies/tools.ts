@@ -114,7 +114,8 @@ export function registerZombieTools(server: McpServer, tools: readonly ToolName[
           if (!result.ok) {
             // Before play begins, the game has no versus yet to send into.
             const why = result.error.code === "not_versus" && atSeedChooser(before) ? "the level hasn't started yet, as the plants are choosing their seed packets" : result.error.message;
-            return reply(`Not sent: ${why}.`, true);
+            // Like the plants' refused moves, it shows the game under the reason: the lawn has moved on meanwhile.
+            return reply(`Not sent: ${why}.\n\n${show(await look())}`, true);
           }
           const after = await look();
           const wave = after.versus?.wave ?? before.versus?.wave;

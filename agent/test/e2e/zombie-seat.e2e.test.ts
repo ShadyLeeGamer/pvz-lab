@@ -93,10 +93,12 @@ describe("the zombie side's MCP tools on 1-2 in versus (launches the game; needs
     const full = await api.state("full");
     expect(full.board.zombies.filter((z: Json) => full.versus.sentIds.includes(z.id))).toEqual([expect.objectContaining({ type: "zombie", row: 2 })]);
 
-    expect(await call("send_zombie", { zombie: "zombie", row: 1 })).toEqual({
-      isError: true,
-      text: "Not sent: zombie costs 1 and there are 0 points left to spend on wave 1.",
-    });
+    const refused = await call("send_zombie", { zombie: "zombie", row: 1 });
+    expect(refused.isError).toBe(true);
+    expect(refused.text.split("\n\n")[0]).toBe("Not sent: zombie costs 1 and there are 0 points left to spend on wave 1.");
+    // Then the game as it is now, with the zombie sent a moment ago.
+    expect(refused.text.split("\n\n")[1]).toMatch(/^Level 1-2 \(day\)\. Game time /);
+    expect(refused.text).toMatch(/^- row 2: zombie\b/m);
   });
 
   it("holds a zombie sent during the final wave's warning", async () => {

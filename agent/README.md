@@ -83,6 +83,7 @@ How a match runs:
 - `tools`: any of `get_state`, `place_plant`, `dig_up`, `collect_sun` and `wait`. The MCP server offers only these.
   - `dig_up` digs a plant up with the shovel. The game has no shovel in 1-1 to 1-4 the first time through Adventure, which every run is, so the sessions for those levels leave it out.
   - `choose_seeds` lets the player pick its own seeds on a level that asks for them, instead of `seeds`.
+  - A move the game refuses says why, then shows the game as it is now, as every other reply does.
 - `brief`: the instructions the player starts with, usually `prompts/plants.md`.
   - `{level}` and `{rules}` in it are filled in from the session, so the player is only told about its own clock, speed and tools.
   - The tools' own descriptions also match the clock.
@@ -135,7 +136,7 @@ A level started with `"versus": true` (see `../docs/api.md`) hands its zombie si
   - its points, and the zombies it can send, with their cost, first wave and whether they're ready;
   - the plants' sun and seed packets;
   - the lawn, each row's defence, and the zombies on it, including its own still walking in and any held for a huge wave.
-- `send_zombie` takes a zombie, a row and, for a bungee, the column it drops onto. The game refuses what its rules don't allow and says why.
+- `send_zombie` takes a zombie, a row and, for a bungee, the column it drops onto. The game refuses what its rules don't allow and says why, then the reply shows the game as it is now.
 - `wait` ends early when a wave pays the zombie side or the level ends, and when play begins if the zombie side joins while the plants choose their seeds.
 - The zombie side plays in real time, so the session's `clock` must be `realtime`. Someone else starts the level and runs the clock, and `PVZ_API_URL` points the server at that game.
 - The session's brief reaches the app as the server's instructions, and there's a `play_zombies` prompt. (A Claude player that `pnpm match` starts has its brief as its system prompt instead, and its seat doesn't send it again.)

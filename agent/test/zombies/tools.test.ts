@@ -28,6 +28,12 @@ async function call(client: Client, name: string, args: Record<string, unknown> 
   return { text: content[0]?.text ?? "", isError: result.isError === true };
 }
 
+// A refused send: its reason, then the first line of the game, which it shows as every reply does.
+function refusal({ text, isError }: { text: string; isError: boolean }) {
+  const [why, game] = text.split("\n\n");
+  return { isError, why, then: game?.split("\n")[0] };
+}
+
 describe("zombie tools", () => {
   it("get_state shows the zombie seat's own view, never the plants'", async () => {
     const game = new StandInGame(fixture("1-9-versus-midgame"));
@@ -61,17 +67,20 @@ describe("zombie tools", () => {
     expect(text.split("\n")[0]).toBe("Held a conehead_zombie to go into row 1 when wave 10 arrives with its flag zombie. 7 points left for wave 10.");
   });
 
-  it("send_zombie passes on the game's reason when it refuses", async () => {
+  it("send_zombie passes on the game's reason when it refuses, then shows the game", async () => {
     const game = new StandInGame(fixture("1-9-versus-midgame"));
+    const then = "Level 1-9 (day). Game time 96.0 s. Waves: 4 of 20 sent (13% through the level).";
     game.replies.sendZombie = reply("zombie-refused");
-    expect(await call(await connect(game), "send_zombie", { zombie: "zombie", row: 1 })).toEqual({
+    expect(refusal(await call(await connect(game), "send_zombie", { zombie: "zombie", row: 1 }))).toEqual({
       isError: true,
-      text: "Not sent: zombie costs 1 and there are 0 points left to spend on wave 1.",
+      why: "Not sent: zombie costs 1 and there are 0 points left to spend on wave 1.",
+      then,
     });
     game.replies.sendZombie = reply("not-versus");
-    expect(await call(await connect(game), "send_zombie", { zombie: "zombie", row: 1 })).toEqual({
+    expect(refusal(await call(await connect(game), "send_zombie", { zombie: "zombie", row: 1 }))).toEqual({
       isError: true,
-      text: "Not sent: this level isn't being played in versus.",
+      why: "Not sent: this level isn't being played in versus.",
+      then,
     });
   });
 
@@ -131,9 +140,10 @@ describe("zombie tools", () => {
 
     const early = new StandInGame(fixture("1-9-versus-zombies-chooser"));
     early.replies.sendZombie = reply("send-at-seed-chooser");
-    expect(await call(await connect(early), "send_zombie", { zombie: "zombie", row: 2 })).toEqual({
+    expect(refusal(await call(await connect(early), "send_zombie", { zombie: "zombie", row: 2 }))).toEqual({
       isError: true,
-      text: "Not sent: the level hasn't started yet, as the plants are choosing their seed packets.",
+      why: "Not sent: the level hasn't started yet, as the plants are choosing their seed packets.",
+      then: "Level 1-9 (day). Game time 0.0 s. Waves: 0 of 20 sent (0% through the level).",
     });
   });
 
@@ -163,7 +173,9 @@ describe("zombie tools", () => {
     expect(text.split("\n\n")[0]).toBe("Everyone's ready: the match has started.");
     expect(text).toContain("The level hasn't started yet: the plants are choosing their seed packets.");
     game.replies.sendZombie = reply("send-at-seed-chooser");
-    expect((await call(client, "send_zombie", { zombie: "zombie", row: 2 })).text).toBe("Not sent: the level hasn't started yet, as the plants are choosing their seed packets.");
+    expect(refusal(await call(client, "send_zombie", { zombie: "zombie", row: 2 })).why).toBe(
+      "Not sent: the level hasn't started yet, as the plants are choosing their seed packets.",
+    );
   });
 
   it("wait ends when the level does, with the result told from the zombies' side", async () => {

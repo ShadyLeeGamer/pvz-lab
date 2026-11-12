@@ -91,7 +91,7 @@ Play the level to the end on your own. When a tool says the level is over, stop.
     const settings = session({ side: "zombies", level: "1-9", clock: "realtime", tools: ["get_state", "send_zombie", "wait"] });
     expect(writeBrief(zombies, settings)).toBe(`You are playing the zombies in Plants vs. Zombies, Adventure level 1-9, using the tools you've been given. Someone else plays the plants.
 
-Your goal is to get a zombie into the plants' house: past their plants, and past the lawnmower at the end of its row.
+Your goal is to get a zombie into the plants' house: past their plants, and past the lawnmower at the end of its row if there is one.
 
 How the game works here:
 - The game keeps running while you think: your zombies keep walking and the plants keep fighting, so the time between your moves is game time too.
