@@ -20,6 +20,7 @@ namespace PvzLab
 		constexpr int kDefaultPort = 7310;
 
 		int gPort = kDefaultPort;
+		bool gHidden = false;	// -hidden: the window stays hidden while the game plays on
 
 		// Heap objects, never statics: the game can call exit() directly, and a static object
 		// that still owns a running thread would crash the game on the way out.
@@ -367,6 +368,11 @@ namespace PvzLab
 
 	bool HandleCmdLineParam(std::string_view theParamName, std::string_view theParamValue)
 	{
+		if (theParamName == "-hidden")
+		{
+			gHidden = true;
+			return true;
+		}
 		if (theParamName != "-apiport")
 			return false;
 
@@ -382,6 +388,12 @@ namespace PvzLab
 
 	void Startup()
 	{
+		// The window is up by now, and nothing has been drawn in it yet.
+		if (gHidden)
+		{
+			HideWindow();
+			Sexy::LogInfoLn("pvz-lab: the window is hidden (-hidden); the game plays on");
+		}
 		gMailbox = new Mailbox();
 		gServer = new ApiServer(*gMailbox);
 		if (gServer->Start("127.0.0.1", gPort))

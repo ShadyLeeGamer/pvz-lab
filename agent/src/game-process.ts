@@ -69,11 +69,16 @@ async function waitUntilLoaded(baseUrl: string, startFailure: () => Error | unde
   throw new Error(`the game at ${baseUrl} didn't finish loading within ${timeoutMs} ms`);
 }
 
-export async function launchGame(config: GameConfig): Promise<RunningGame> {
+// hidden: the game window stays hidden while the game plays on, driven through the API (-hidden). The
+// end-to-end tests always run it hidden (PVZ_HIDE_GAME, set by vitest.e2e.config.ts), and pnpm match
+// does with --hidden.
+export async function launchGame(config: GameConfig, options: { hidden?: boolean } = {}): Promise<RunningGame> {
   const saveDir = await mkdtemp(join(tmpdir(), "pvz-lab-save-"));
   await cp(config.saveTemplate, saveDir, { recursive: true });
   const port = await findFreePort();
-  const game: ChildProcess = spawn(config.exe, ["-resdir", config.resDir, "-savedir", saveDir, `-apiport=${port}`], {
+  const hidden = options.hidden === true || process.env.PVZ_HIDE_GAME === "1";
+  const args = ["-resdir", config.resDir, "-savedir", saveDir, `-apiport=${port}`, ...(hidden ? ["-hidden"] : [])];
+  const game: ChildProcess = spawn(config.exe, args, {
     stdio: "ignore",
     // No console window for console builds. The game window still opens.
     windowsHide: true,

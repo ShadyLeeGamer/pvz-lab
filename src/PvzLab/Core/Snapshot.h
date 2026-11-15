@@ -231,6 +231,7 @@ namespace PvzLab
 		ClockInfo						mClock;
 		bool							mDialogOpen = false;	// a game dialog (options, game over, ...) is open
 		bool							mMinimized = false;		// game time stands still while the window is minimized
+		bool							mHidden = false;		// the window is hidden (-hidden); game time runs on as if it were shown
 		bool							mLoaded = false;		// the game has finished loading; until then its loop can stall
 		std::optional<BoardInfo>		mBoard;					// empty outside a level
 		std::optional<SeedChooserInfo>	mSeedChooser;			// empty unless a seed chooser is open

@@ -20,6 +20,7 @@
 #include "PvzpLib/PvzpStringFile.h"
 #include "widget/Dialog.h"
 #include "widget/WidgetManager.h"
+#include <SDL.h>
 #include <algorithm>
 #include <cctype>
 #include <format>
@@ -501,6 +502,8 @@ namespace PvzLab
 		aSnapshot.mMode = anApp->mGameMode == GameMode::GAMEMODE_ADVENTURE ? "adventure" : "other";
 		aSnapshot.mDialogOpen = anApp->GetDialogCount() > 0;
 		aSnapshot.mMinimized = anApp->mMinimized;
+		SDL_Window* aWindow = static_cast<SDL_Window*>(anApp->mWindow);
+		aSnapshot.mHidden = aWindow != nullptr && (SDL_GetWindowFlags(aWindow) & SDL_WINDOW_HIDDEN) != 0;
 		aSnapshot.mLoaded = anApp->mLoaded;
 		// Re-read every tick: the board is null in menus and can be replaced between ticks.
 		if (anApp->mBoard != nullptr)
@@ -1372,6 +1375,12 @@ namespace PvzLab
 	bool WindowMinimized()
 	{
 		return gLawnApp->mMinimized;
+	}
+
+	void HideWindow()
+	{
+		if (SDL_Window* aWindow = static_cast<SDL_Window*>(gLawnApp->mWindow))
+			SDL_HideWindow(aWindow);
 	}
 
 	bool InsideNestedLoop()

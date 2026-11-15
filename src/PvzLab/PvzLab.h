@@ -5,7 +5,8 @@
 
 namespace PvzLab
 {
-	// Handles "-apiport=<n>" (default 7310). Returns true when the parameter was ours.
+	// Handles "-apiport=<n>" (default 7310) and "-hidden" (the window stays hidden while the game plays
+	// on). Returns true when the parameter was ours.
 	bool								HandleCmdLineParam(std::string_view theParamName, std::string_view theParamValue);
 
 	void								Startup();		// after LawnApp::Init()

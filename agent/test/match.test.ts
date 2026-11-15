@@ -18,6 +18,7 @@ describe("matchFromFlags", () => {
       plants: "claude",
       zombies: "claude",
       windows: false,
+      hidden: false,
       models: {},
       speed: 1,
       clock: "realtime",
@@ -70,6 +71,12 @@ describe("matchFromFlags", () => {
     expect(matchFromFlags(["1-9", "--plants", "url", "--zombies", "claude"]).models).toEqual({});
   });
 
+  it("hides the game's window with --hidden, unless a person plays in it (D67)", () => {
+    expect(matchFromFlags(["1-9", "--plants", "agy", "--zombies", "claude", "--windows", "--hidden"]).hidden).toBe(true);
+    expect(matchFromFlags(["1-9", "--plants", "claude", "--zombies", "level", "--hidden"]).hidden).toBe(true);
+    expect(() => matchFromFlags(["1-9", "--plants", "human", "--zombies", "claude", "--hidden"])).toThrow(/you play in the game window, so leave out --hidden/);
+  });
+
   it("refuses an agy player without --windows, --windows with nobody to open, and a model for a side with no Claude or agy player", () => {
     expect(() => matchFromFlags(["1-9", "--plants", "agy", "--zombies", "claude"])).toThrow(/agy plays in a chat window of its own, so add --windows/);
     expect(() => matchFromFlags(["1-9", "--plants", "claude", "--zombies", "agy"])).toThrow(/so add --windows/);
@@ -104,6 +111,7 @@ describe("matchFromSession", () => {
       plants: "claude",
       zombies: "level",
       windows: false,
+      hidden: false,
       models: {},
       speed: session.settings.speed,
       clock: session.settings.clock,

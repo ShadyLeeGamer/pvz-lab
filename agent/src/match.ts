@@ -57,6 +57,7 @@ export interface MatchSettings {
   // Each Claude or agy player in a chat window of its own, at a URL seat (D60). Without it, a Claude
   // player plays in this terminal, and agy can't play.
   windows: boolean;
+  hidden: boolean; // the game's own window stays hidden while it plays on (D67)
   // The model each side's Claude or agy player plays with, as its app names it (D61): for a side left
   // out, Claude Code's own default, and for an agy player, AGY_MODEL (D66).
   models: Partial<Record<Side, string>>;
@@ -73,7 +74,7 @@ export interface MatchSettings {
 export const AGY_MODEL = "gemini-3.8-flash-medium";
 
 const USAGE =
-  "usage: pnpm match <level> --plants human|claude|agy|url --zombies level|claude|agy|url [--windows] [--plants-model <name>] [--zombies-model <name>] [--speed 1-50], e.g. pnpm match 1-9 --plants claude --zombies agy --windows";
+  "usage: pnpm match <level> --plants human|claude|agy|url --zombies level|claude|agy|url [--windows] [--hidden] [--plants-model <name>] [--zombies-model <name>] [--speed 1-50], e.g. pnpm match 1-9 --plants claude --zombies agy --windows";
 
 export function matchFromFlags(args: string[]): MatchSettings {
   let parsed;
@@ -85,6 +86,7 @@ export function matchFromFlags(args: string[]): MatchSettings {
         plants: { type: "string" },
         zombies: { type: "string" },
         windows: { type: "boolean" },
+        hidden: { type: "boolean" },
         "plants-model": { type: "string" },
         "zombies-model": { type: "string" },
         speed: { type: "string" },
@@ -117,7 +119,9 @@ export function matchFromFlags(args: string[]): MatchSettings {
   if (!Number.isInteger(speed) || speed < 1 || speed > MAX_SPEED) throw new Error(`--speed must be a whole number from 1 to ${MAX_SPEED}\n${USAGE}`);
   // A person plays at the game's own speed (R34).
   if (plants === "human" && speed !== 1) throw new Error("with --plants human the game runs at normal speed, so leave out --speed");
-  return { level, plants, zombies, windows, models, speed, clock: "realtime", name: `match-${level}` };
+  const hidden = values.hidden === true;
+  if (plants === "human" && hidden) throw new Error("with --plants human you play in the game window, so leave out --hidden");
+  return { level, plants, zombies, windows, hidden, models, speed, clock: "realtime", name: `match-${level}` };
 }
 
 export function matchFromSession(session: LoadedSession): MatchSettings {
@@ -129,7 +133,7 @@ export function matchFromSession(session: LoadedSession): MatchSettings {
   if (level === undefined) {
     throw new Error(`${file} lets the player pick levels with start_level, which is for chat apps (see the README). pnpm play needs a session with a "level".`);
   }
-  return { level, plants: "claude", zombies: "level", windows: false, models: {}, speed, clock, plantsSession: session, name: basename(session.path, ".json") };
+  return { level, plants: "claude", zombies: "level", windows: false, hidden: false, models: {}, speed, clock, plantsSession: session, name: basename(session.path, ".json") };
 }
 
 // Where each side's player plays (D60): a Claude player in this terminal, unless --windows opens it, or
@@ -272,7 +276,7 @@ export async function runMatch(settings: MatchSettings, options: MatchOptions = 
   const runDir = await newRunFolder(options.runsDir ?? fileURLToPath(new URL("../runs/", import.meta.url)), `${stamp}-${settings.name}`);
   print(`Run folder: ${runDir}`);
 
-  const game = await launchGame(readGameConfig());
+  const game = await launchGame(readGameConfig(), { hidden: settings.hidden });
   const players = new Map<Side, Player>();
   const ends = new Map<Side, PlayerEnd>();
   const stoppedEarly = new Set<Side>();

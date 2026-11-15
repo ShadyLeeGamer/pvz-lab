@@ -160,6 +160,15 @@ TEST_CASE("the full view's JSON includes the hidden fields")
 	CHECK(aBoard.at("progress").at("upcomingWaves").at(0).at(1) == "conehead_zombie");
 }
 
+TEST_CASE("snapshots say when the game's window is hidden, in every view")
+{
+	Snapshot aSnapshot = MakeLevelSnapshot();
+	aSnapshot.mHidden = true;
+	CHECK(json::parse(SnapshotToJson(ScreenView(aSnapshot))).at("hidden") == true);
+	CHECK(json::parse(SnapshotToJson(ZombiesView(aSnapshot))).at("hidden") == true);
+	CHECK(json::parse(SnapshotToJson(aSnapshot)).at("hidden") == true);
+}
+
 TEST_CASE("snapshots carry the clock, the shovel and where each packet can be planted")
 {
 	Snapshot aSnapshot = MakeLevelSnapshot();
@@ -173,6 +182,7 @@ TEST_CASE("snapshots carry the clock, the shovel and where each packet can be pl
 	CHECK(aJson.at("clock").at("speed") == 20);
 	CHECK(aJson.at("clock").at("ticksLeft") == 15);
 	CHECK(aJson.at("dialogOpen") == false);
+	CHECK(aJson.at("hidden") == false);
 	const json& aTiles = aJson.at("board").at("seedPackets").at(0).at("plantableTiles");
 	REQUIRE(aTiles.size() == 2);
 	CHECK(aTiles.at(1).at("col") == 1);

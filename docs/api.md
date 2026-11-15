@@ -12,7 +12,7 @@ Build with the `PVZLAB` option and the vcpkg feature that brings its libraries:
 cmake -B build -DPVZLAB=ON -DVCPKG_MANIFEST_FEATURES=pvzlab ...
 ```
 
-The API starts with the game, on `http://127.0.0.1:7310`. Change the port with `-apiport=<n>`. Use the `=` form, because the game treats a separate value as an unknown parameter. If the port is taken, the game logs it and runs without the API.
+The API starts with the game, on `http://127.0.0.1:7310`. Change the port with `-apiport=<n>`. Use the `=` form, because the game treats a separate value as an unknown parameter. If the port is taken, the game logs it and runs without the API. `-hidden` starts the game with its window hidden: it plays on unseen, driven through the API (don't minimize it instead, because game time stops while the window is minimized).
 
 ## Conventions
 
@@ -62,6 +62,7 @@ Errors: `400 bad_view` for any other `view`; `503 not_ready` before the first ti
 | `clock` | object | The time dial: `{ state, speed }`, plus `ticksLeft` while stepping. See [POST /control](#post-control). |
 | `dialogOpen` | boolean | A game dialog is open (options, game over, ...). Actions are refused while one is. |
 | `minimized` | boolean | Game time stands still while the window is minimized. |
+| `hidden` | boolean | The window is hidden, as `-hidden` starts it. Unlike a minimized window, a hidden one doesn't stop game time. |
 | `board` | object \| null | The level in progress; `null` outside a level. |
 | `seedChooser` | object | Only while a seed chooser is open: `{ picked, slots }`, the plants in its bank so far, in bank order (Crazy Dave's too), and how many slots the bank has. The board's `seedPackets` only get them once the chooser closes. |
 | `versus` | object | Only while a versus level is in play. See [`versus`](#versus). |

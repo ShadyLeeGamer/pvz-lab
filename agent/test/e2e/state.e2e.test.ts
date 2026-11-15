@@ -68,6 +68,9 @@ describe("local API (launches the game; needs agent/.env)", () => {
     expect(body.clock).toEqual({ state: "running", speed: 1 });
     expect(body.dialogOpen).toBe(false);
     expect(body.minimized).toBe(false);
+    // These tests run the game with its window hidden (D67), and it plays on: the ticks counted above, and
+    // every other end-to-end test, run with it hidden.
+    expect(body.hidden).toBe(true);
   });
 
   it("rejects a malformed request with 400 and says what's wrong", async () => {

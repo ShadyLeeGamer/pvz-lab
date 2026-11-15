@@ -264,6 +264,7 @@ namespace PvzLab
 		aJson["clock"] = ClockJson(theSnapshot.mClock);
 		aJson["dialogOpen"] = theSnapshot.mDialogOpen;
 		aJson["minimized"] = theSnapshot.mMinimized;
+		aJson["hidden"] = theSnapshot.mHidden;
 		aJson["board"] = theSnapshot.mBoard ? BoardJson(*theSnapshot.mBoard) : Json(nullptr);
 		if (theSnapshot.mSeedChooser)
 			aJson["seedChooser"] = Json{ { "picked", theSnapshot.mSeedChooser->mPicked }, { "slots", theSnapshot.mSeedChooser->mSlots } };

@@ -91,6 +91,9 @@ namespace PvzLab
 	void CaptureVersusWaves(VersusInfo& theInfo);
 
 	bool WindowMinimized();
+	// Hides the game's window (-hidden). Unlike a minimized window, a hidden one doesn't stop game time,
+	// so the game plays on unseen: the API reads and drives it, never the screen.
+	void HideWindow();
 	bool InsideNestedLoop();				// a dialog is running its own copy of the game loop
 	void RedrawAll();						// so a frozen screen shows what an action changed
 	uint32_t AppTicks();
