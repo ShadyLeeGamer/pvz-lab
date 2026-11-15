@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import { StreamableHTTPClientTransport } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { matchFromFlags, matchFromSession, runMatch } from "../../src/match.ts";
+import { AGY_MODEL, matchFromFlags, matchFromSession, runMatch } from "../../src/match.ts";
 import { NOT_READY, sleep } from "../../src/mcp/shared.ts";
 import type { LaunchPlayer, PlayerSpec } from "../../src/player.ts";
 import { loadSession, type Side } from "../../src/session.ts";
@@ -371,10 +371,13 @@ describe("matches with scripted players (launch the game; need agent/.env)", () 
     // One took the side's own seat folder and the other the next one, each with its own match's link, and
     // each gave its folder back at the end.
     expect(both.map(({ folder }) => folder).sort()).toEqual([join(seatsDir, "plants"), join(seatsDir, "plants-2")]);
-    for (const { url, titles, folder } of both) {
+    for (const { url, titles, folder, runDir, result } of both) {
       expect(JSON.parse(readFileSync(join(folder, ".agents", "mcp_config.json"), "utf8")).mcpServers.pvz.serverUrl).toBe(url);
       expect(titles).toEqual([`pvz-lab ${basename(folder)}: Antigravity CLI`]);
       expect(existsSync(join(folder, SEAT_LOCK))).toBe(false);
+      // No model was named, so the agy player was to open with the host's (D66).
+      expect(readFileSync(join(runDir, "plants", "agy.cmd"), "utf8")).toContain(` --model "${AGY_MODEL}" `);
+      expect(result.models).toEqual({ plants: AGY_MODEL });
     }
   }, 300_000);
 });

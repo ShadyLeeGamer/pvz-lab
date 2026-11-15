@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { matchFromFlags, matchFromSession, newRunFolder, playerPlaces, seatSession } from "../src/match.ts";
+import { AGY_MODEL, matchFromFlags, matchFromSession, newRunFolder, playerPlaces, seatSession } from "../src/match.ts";
 import { loadSession } from "../src/session.ts";
 
 const shipped = (name: string) => fileURLToPath(new URL(`../sessions/${name}`, import.meta.url));
@@ -49,13 +49,25 @@ describe("matchFromFlags", () => {
   });
 
   it("opens Claude and agy players in chat windows of their own with --windows, each with the model picked for its side (D60, D61)", () => {
-    expect(matchFromFlags(["1-9", "--plants", "claude", "--zombies", "agy", "--windows"])).toMatchObject({ plants: "claude", zombies: "agy", windows: true, models: {} });
+    expect(matchFromFlags(["1-9", "--plants", "claude", "--zombies", "agy", "--windows"])).toMatchObject({ plants: "claude", zombies: "agy", windows: true });
     const both = ["1-9", "--plants", "agy", "--plants-model", "gpt-oss-120b-medium", "--zombies", "claude", "--zombies-model", "opus", "--windows"];
     expect(matchFromFlags(both)).toMatchObject({ plants: "agy", zombies: "claude", windows: true, models: { plants: "gpt-oss-120b-medium", zombies: "opus" } });
     // A Claude player in the terminal takes a model too, and a person can play against a window.
     expect(matchFromFlags(["1-9", "--plants", "claude", "--plants-model", "sonnet", "--zombies", "level"])).toMatchObject({ windows: false, models: { plants: "sonnet" } });
     expect(matchFromFlags(["1-9", "--plants", "human", "--zombies", "claude", "--windows"])).toMatchObject({ plants: "human", zombies: "claude", windows: true });
     expect(matchFromFlags(["1-9", "--plants", "url", "--zombies", "agy", "--windows", "--zombies-model", "claude-opus-4-6-thinking"]).models).toEqual({ zombies: "claude-opus-4-6-thinking" });
+  });
+
+  it("gives an agy player Gemini 3.8 Flash Medium unless the match names its model, and a Claude player none of its own (D66)", () => {
+    expect(AGY_MODEL).toBe("gemini-3.8-flash-medium");
+    expect(matchFromFlags(["1-9", "--plants", "claude", "--zombies", "agy", "--windows"]).models).toEqual({ zombies: AGY_MODEL });
+    expect(matchFromFlags(["1-9", "--plants", "agy", "--zombies", "level", "--windows"]).models).toEqual({ plants: AGY_MODEL });
+    expect(matchFromFlags(["1-9", "--plants", "agy", "--plants-model", "gemini-4-argon-medium", "--zombies", "agy", "--windows"]).models).toEqual({
+      plants: "gemini-4-argon-medium",
+      zombies: AGY_MODEL,
+    });
+    // A URL seat's app is whoever takes it, so it gets no model.
+    expect(matchFromFlags(["1-9", "--plants", "url", "--zombies", "claude"]).models).toEqual({});
   });
 
   it("refuses an agy player without --windows, --windows with nobody to open, and a model for a side with no Claude or agy player", () => {

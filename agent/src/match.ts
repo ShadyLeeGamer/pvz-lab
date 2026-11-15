@@ -57,8 +57,8 @@ export interface MatchSettings {
   // Each Claude or agy player in a chat window of its own, at a URL seat (D60). Without it, a Claude
   // player plays in this terminal, and agy can't play.
   windows: boolean;
-  // The model each side's Claude or agy player plays with, as its app names it (D61); the app's own
-  // default for a side left out.
+  // The model each side's Claude or agy player plays with, as its app names it (D61): for a side left
+  // out, Claude Code's own default, and for an agy player, AGY_MODEL (D66).
   models: Partial<Record<Side, string>>;
   speed: number;
   // Matches run in real time (D31). A play session can pause the game while Claude thinks instead.
@@ -67,6 +67,10 @@ export interface MatchSettings {
   plantsSession?: LoadedSession;
   name: string; // the run folder's name, after the time
 }
+
+// An agy player's model unless the match names one (D66). Antigravity's own default, Gemini 4 Argon,
+// waited 6-10 s before each reply and lost; Gemini 3.8 Flash started in about 2.5 s and won (12 Nov runs).
+export const AGY_MODEL = "gemini-3.8-flash-medium";
 
 const USAGE =
   "usage: pnpm match <level> --plants human|claude|agy|url --zombies level|claude|agy|url [--windows] [--plants-model <name>] [--zombies-model <name>] [--speed 1-50], e.g. pnpm match 1-9 --plants claude --zombies agy --windows";
@@ -102,7 +106,7 @@ export function matchFromFlags(args: string[]): MatchSettings {
   if (windows && !SIDES.some(hasApp)) throw new Error(`--windows opens claude and agy players in chat windows of their own, and this match has none\n${USAGE}`);
   const models: Partial<Record<Side, string>> = {};
   for (const side of SIDES) {
-    const model = values[`${side}-model`];
+    const model = values[`${side}-model`] ?? (app[side] === "agy" ? AGY_MODEL : undefined);
     if (model === undefined) continue;
     if (!hasApp(side)) throw new Error(`--${side}-model picks a claude or agy player's model, and the ${side} have none\n${USAGE}`);
     // A name goes into a command file as it is, so it may hold only the characters model names use.
