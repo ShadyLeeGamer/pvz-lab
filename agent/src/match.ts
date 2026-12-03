@@ -57,7 +57,7 @@ export interface MatchSettings {
   // Each Claude or agy player in a chat window of its own, at a URL seat (D60). Without it, a Claude
   // player plays in this terminal, and agy can't play.
   windows: boolean;
-  hidden: boolean; // the game's own window stays hidden while it plays on (D67)
+  hidden: boolean; // the game's own window stays hidden while it plays on, and chat windows open minimized (D67)
   // The model each side's Claude or agy player plays with, as its app names it (D61): for a side left
   // out, Claude Code's own default, and for an agy player, AGY_MODEL (D66).
   models: Partial<Record<Side, string>>;
@@ -409,10 +409,14 @@ export async function runMatch(settings: MatchSettings, options: MatchOptions = 
         if (inWindow(seat.side)) {
           const [app, launcher] = settings[seat.side] === "agy" ? ["Antigravity CLI", launchers.agy] : ["Claude Code", launchers.claude];
           print(`The ${seat.side}' seat: ${seat.url}`);
-          print(`  Opening ${app} in a window of its own. To open it again, run ${launcher} in a new terminal.`);
+          const where = settings.hidden ? ", minimized in the taskbar" : "";
+          print(`  Opening ${app} in a window of its own${where}. To open it again, run ${launcher} in a new terminal.`);
           // Titled after the seat's folder, so the windows of matches side by side tell apart.
-          (options.openWindow ?? openWindow)(`pvz-lab ${basename(folder)}: ${app}`, launcher, (error) =>
-            print(`  Couldn't open its window (${error.message}): run ${launcher} in a new terminal.`),
+          (options.openWindow ?? openWindow)(
+            `pvz-lab ${basename(folder)}: ${app}`,
+            launcher,
+            (error) => print(`  Couldn't open its window (${error.message}): run ${launcher} in a new terminal.`),
+            settings.hidden,
           );
         } else for (const line of joinLines(seat.side, seat.url, launchers)) print(line);
       }

@@ -284,6 +284,12 @@ describe("joining a URL seat", () => {
   it("opens a launcher in a window of its own, titled after its side and app (D60)", () => {
     expect(windowCommand("pvz-lab zombies: Antigravity CLI", "C:\\runs\\a match\\zombies\\agy.cmd")).toBe('start "pvz-lab zombies: Antigravity CLI" "C:\\runs\\a match\\zombies\\agy.cmd"');
   });
+
+  it("opens it minimized, in the taskbar, for a match run with --hidden (D67)", () => {
+    expect(windowCommand("pvz-lab plants-2: Antigravity CLI", "C:\\runs\\a match\\plants\\agy.cmd", true)).toBe(
+      'start "pvz-lab plants-2: Antigravity CLI" /min "C:\\runs\\a match\\plants\\agy.cmd"',
+    );
+  });
 });
 
 // The id of a process that has ended, as a match's that crashed would be.

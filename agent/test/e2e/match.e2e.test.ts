@@ -346,11 +346,13 @@ describe("matches with scripted players (launch the game; need agent/.env)", () 
   it("plays two matches side by side, each with its own game, run folder and seat folder (D65)", async () => {
     const seatsDir = join(runsDir, "seats-side-by-side");
     // Agy on the plants against the level, its window noted instead of opened, and a scripted player at its seat.
-    const settings = matchFromFlags(["1-2", "--plants", "agy", "--zombies", "level", "--windows", "--speed", "50"]);
+    // With --hidden, as a match left running in the background, its window opens minimized (D67).
+    const settings = matchFromFlags(["1-2", "--plants", "agy", "--zombies", "level", "--windows", "--hidden", "--speed", "50"]);
     const play = async () => {
       const printed: string[] = [];
-      const titles: string[] = [];
-      const match = runMatch(settings, { print: (line) => printed.push(line), runsDir, seatsDir, openWindow: (title) => titles.push(title) });
+      const windows: { title: string; minimized?: boolean }[] = [];
+      const openWindow = (title: string, _launcher: string, _onError: unknown, minimized?: boolean) => windows.push({ title, minimized });
+      const match = runMatch(settings, { print: (line) => printed.push(line), runsDir, seatsDir, openWindow });
       const label = "The plants' seat: ";
       let url: string | undefined;
       while (!(url = printed.find((line) => line.startsWith(label))?.slice(label.length))) await sleep(100);
@@ -360,7 +362,7 @@ describe("matches with scripted players (launch the game; need agent/.env)", () 
       const { runDir, result } = await match;
       await client.close().catch(() => {});
       const folder = readFileSync(join(runDir, "plants", "agy.cmd"), "utf8").match(/cd \/d "([^"]+)"/)![1]!;
-      return { runDir, result, url, titles, folder };
+      return { runDir, result, url, windows, printed, folder };
     };
     const both = await Promise.all([play(), play()]);
 
@@ -371,9 +373,10 @@ describe("matches with scripted players (launch the game; need agent/.env)", () 
     // One took the side's own seat folder and the other the next one, each with its own match's link, and
     // each gave its folder back at the end.
     expect(both.map(({ folder }) => folder).sort()).toEqual([join(seatsDir, "plants"), join(seatsDir, "plants-2")]);
-    for (const { url, titles, folder, runDir, result } of both) {
+    for (const { url, windows, printed, folder, runDir, result } of both) {
       expect(JSON.parse(readFileSync(join(folder, ".agents", "mcp_config.json"), "utf8")).mcpServers.pvz.serverUrl).toBe(url);
-      expect(titles).toEqual([`pvz-lab ${basename(folder)}: Antigravity CLI`]);
+      expect(windows).toEqual([{ title: `pvz-lab ${basename(folder)}: Antigravity CLI`, minimized: true }]);
+      expect(printed).toContain(`  Opening Antigravity CLI in a window of its own, minimized in the taskbar. To open it again, run ${join(runDir, "plants", "agy.cmd")} in a new terminal.`);
       expect(existsSync(join(folder, SEAT_LOCK))).toBe(false);
       // No model was named, so the agy player was to open with the host's (D66).
       expect(readFileSync(join(runDir, "plants", "agy.cmd"), "utf8")).toContain(` --model "${AGY_MODEL}" `);

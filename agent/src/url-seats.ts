@@ -362,13 +362,15 @@ export function agyLauncher(agy: string, settings: string, folder: string, side:
 }
 
 // The command that opens a launcher in a window of its own, with a title that tells the windows apart.
-export function windowCommand(title: string, launcher: string): string {
-  return `start "${title}" "${launcher}"`;
+// Minimized, the window opens in the taskbar instead of in front of you (--hidden); a chat app plays on
+// as it would in view.
+export function windowCommand(title: string, launcher: string, minimized = false): string {
+  return `start "${title}"${minimized ? " /min" : ""} "${launcher}"`;
 }
 
 // Opens a launcher (claude.cmd or agy.cmd) in a window of its own, for --windows (D60). The window isn't
 // this program's: it stays open after the match, so its chat can be read, until you close it.
-export function openWindow(title: string, launcher: string, onError: (error: Error) => void): void {
-  const opener = spawn(windowCommand(title, launcher), { shell: true, stdio: "ignore" });
+export function openWindow(title: string, launcher: string, onError: (error: Error) => void, minimized = false): void {
+  const opener = spawn(windowCommand(title, launcher, minimized), { shell: true, stdio: "ignore" });
   opener.on("error", onError);
 }
