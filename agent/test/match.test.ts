@@ -59,8 +59,8 @@ describe("matchFromFlags", () => {
     expect(matchFromFlags(["1-9", "--plants", "url", "--zombies", "agy", "--windows", "--zombies-model", "claude-opus-4-6-thinking"]).models).toEqual({ zombies: "claude-opus-4-6-thinking" });
   });
 
-  it("gives an agy player Gemini 3.8 Flash Medium unless the match names its model, and a Claude player none of its own (D66)", () => {
-    expect(AGY_MODEL).toBe("gemini-3.8-flash-medium");
+  it("gives an agy player Gemini 4 Hydrogen Medium unless the match names its model, and a Claude player none of its own (D66, D68)", () => {
+    expect(AGY_MODEL).toBe("gemini-4-hydrogen-medium");
     expect(matchFromFlags(["1-9", "--plants", "claude", "--zombies", "agy", "--windows"]).models).toEqual({ zombies: AGY_MODEL });
     expect(matchFromFlags(["1-9", "--plants", "agy", "--zombies", "level", "--windows"]).models).toEqual({ plants: AGY_MODEL });
     expect(matchFromFlags(["1-9", "--plants", "agy", "--plants-model", "gemini-4-argon-medium", "--zombies", "agy", "--windows"]).models).toEqual({

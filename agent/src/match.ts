@@ -59,7 +59,7 @@ export interface MatchSettings {
   windows: boolean;
   hidden: boolean; // the game's own window stays hidden while it plays on, and chat windows open minimized (D67)
   // The model each side's Claude or agy player plays with, as its app names it (D61): for a side left
-  // out, Claude Code's own default, and for an agy player, AGY_MODEL (D66).
+  // out, Claude Code's own default, and for an agy player, AGY_MODEL (D66, D68).
   models: Partial<Record<Side, string>>;
   speed: number;
   // Matches run in real time (D31). A play session can pause the game while Claude thinks instead.
@@ -69,9 +69,10 @@ export interface MatchSettings {
   name: string; // the run folder's name, after the time
 }
 
-// An agy player's model unless the match names one (D66). Antigravity's own default, Gemini 4 Argon,
-// waited 6-10 s before each reply and lost; Gemini 3.8 Flash started in about 2.5 s and won (12 Nov runs).
-export const AGY_MODEL = "gemini-3.8-flash-medium";
+// An agy player's model unless the match names one (D66, D68). In Antigravity's 3 Dec line-up, Gemini 4
+// Hydrogen started answering in about 2 s and won 1-9 against the level, while Neon and Carbon waited 6-9 s;
+// medium matches the effort a Claude player plays at.
+export const AGY_MODEL = "gemini-4-hydrogen-medium";
 
 const USAGE =
   "usage: pnpm match <level> --plants human|claude|agy|url --zombies level|claude|agy|url [--windows] [--hidden] [--plants-model <name>] [--zombies-model <name>] [--speed 1-50], e.g. pnpm match 1-9 --plants claude --zombies agy --windows";
@@ -112,7 +113,7 @@ export function matchFromFlags(args: string[]): MatchSettings {
     if (model === undefined) continue;
     if (!hasApp(side)) throw new Error(`--${side}-model picks a claude or agy player's model, and the ${side} have none\n${USAGE}`);
     // A name goes into a command file as it is, so it may hold only the characters model names use.
-    if (!/^[\w.:[\]-]+$/.test(model)) throw new Error(`--${side}-model takes a model's name, such as opus or gemini-3.8-flash-high`);
+    if (!/^[\w.:[\]-]+$/.test(model)) throw new Error(`--${side}-model takes a model's name, such as opus or gemini-4-hydrogen-high`);
     models[side] = model;
   }
   const speed = values.speed === undefined ? 1 : Number(values.speed);
