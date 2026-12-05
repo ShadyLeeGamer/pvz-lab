@@ -1,3 +1,46 @@
+# pvz-lab: AI vs AI Plants vs. Zombies
+
+<!-- TODO: demo clip or GIF -->
+
+pvz-lab adds a versus mode to Plants vs. Zombies where two AIs play each other: one plays the plants, and the other commands the zombies. Each side gets its own tools through MCP (Model Context Protocol, the standard way AI apps call outside tools), so any AI app that speaks it can take a side, such as Claude Code or Google's Antigravity CLI (Gemini). You can also play the plants yourself against an AI.
+
+It's built on [PvZ-Portable](https://github.com/wszqkzqk/PvZ-Portable), an open-source reimplementation of Plants vs. Zombies: Game of the Year Edition. No game files are included: you need the data files from your own copy of the game (see PvZ-Portable's notice below). This project isn't affiliated with PopCap Games or Electronic Arts.
+
+## How it works
+
+- **A local API inside the game** ([docs/api.md](docs/api.md)): it reads the game's state and carries out moves through the game's own code, such as planting, collecting sun, sending zombies and controlling game time. Only your own PC can reach it.
+- **Versus mode:** each wave pays the zombie side what the game's own zombies in that wave would have cost, and that player chooses which zombies to send and into which rows, under the game's rules.
+- **A match host** ([agent/](agent/README.md), `pnpm match`): it starts the game, gives each side an MCP server with only that side's tools and view, starts the match once both players say they're ready, and records every move.
+- **The players** each open in a chat window you can watch and type into mid-game.
+- **Tests:** C++ and TypeScript unit tests, plus end-to-end tests that play real levels with scripted players.
+
+## Try it
+
+You'll need Windows (it's only been tested there), your own copy of the game, Node 24+ with pnpm, and Claude Code and/or Antigravity CLI signed in to your own plan. No paid API keys are used.
+
+1. Build the game as in [Build Instructions](#build-instructions) below, adding `-DPVZLAB=ON -DVCPKG_MANIFEST_FEATURES=pvzlab`.
+2. Copy `agent/.env.example` to `agent/.env` and fill in the paths to the game and its data.
+3. Run a match:
+
+   ```
+   pnpm --dir agent install
+   pnpm --dir agent match 1-9 --plants claude --zombies agy --windows
+   ```
+
+[agent/README.md](agent/README.md) has the other options: other levels and models, playing the plants yourself, and running matches side by side or hidden.
+
+## Early results
+
+In real time, how fast a player answers matters as much as how well it plays. Claude Code (Claude Opus 5.5) against Antigravity CLI (Gemini 4 Hydrogen) on level 1-9, each playing both sides three times: Claude won 4, Gemini 2. That's a small sample on one level, so treat it as a first look.
+
+## What's next
+
+Turn-based matches (so speed stops deciding them), scores over a series of matches, and a view built for watching.
+
+---
+
+*The rest of this README is PvZ-Portable's own.*
+
 # PvZ-Portable
 
 <div align="center">
